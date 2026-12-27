@@ -14,6 +14,8 @@ interface GoniometerCanvasProps {
   videoUrl?: string | null;
   videoRef?: React.RefObject<HTMLVideoElement | null>;
   isSyntheticDemo?: boolean;
+  isSkeletonPreview?: boolean;
+  skeletonBadgeLabel?: string;
   onVideoTimeUpdate?: (timeSec: number) => void;
   onVideoEnded?: () => void;
 }
@@ -86,6 +88,8 @@ export function GoniometerCanvas({
   videoUrl = null,
   videoRef,
   isSyntheticDemo = true,
+  isSkeletonPreview = false,
+  skeletonBadgeLabel,
   onVideoTimeUpdate,
   onVideoEnded,
 }: GoniometerCanvasProps) {
@@ -243,7 +247,11 @@ export function GoniometerCanvas({
         style={{ borderColor: "var(--rule-hairline)" }}
       >
         <span className="font-mono-tabular rounded-[2px] border border-[var(--rule-hairline)] bg-[var(--tray-bg)] px-2 py-0.5 text-[0.75rem] font-semibold text-[var(--ink-primary)]">
-          {videoUrl && !isSyntheticDemo ? "Live video · 3D overlay" : "Synthetic demo"}
+          {isSkeletonPreview && videoUrl
+            ? skeletonBadgeLabel ?? "Skeleton-only preview · no home background"
+            : videoUrl && !isSyntheticDemo
+              ? "Live video · 3D overlay"
+              : "Synthetic demo"}
         </span>
         <span
           data-testid="goniometer-delta-pill"
@@ -279,6 +287,7 @@ export function GoniometerCanvas({
           />
         )}
 
+        {!(isSkeletonPreview && videoUrl) && (
         <svg
           viewBox={`0 ${vbY} ${W} ${vbH}`}
           preserveAspectRatio="xMidYMid meet"
@@ -468,6 +477,7 @@ export function GoniometerCanvas({
             </g>
           )}
         </svg>
+        )}
       </div>
 
       {/* Crisp HTML bottom calibration bar */}

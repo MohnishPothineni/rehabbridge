@@ -4,15 +4,34 @@ import json
 import os
 import sqlite3
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from schemas import SessionDetail
 
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def is_timestamp_expired(
+    created_at_iso: str,
+    ttl_hours: int = 24,
+    now_utc: datetime | None = None,
+) -> bool:
+    """Return True if an ISO-8601 timestamp is older than ttl_hours."""
+    try:
+        raw = created_at_iso.strip()
+        if raw.endswith("Z"):
+            raw = raw[:-1] + "+00:00"
+        parsed = datetime.fromisoformat(raw)
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        now = now_utc or datetime.now(timezone.utc)
+        return (now - parsed) >= timedelta(hours=ttl_hours)
+    except Exception:
+        return False
 
 
 class SessionStore:
@@ -121,7 +140,7 @@ class SessionStore:
         with self._connect() as conn:
             row = conn.execute(
                 """
-                SELECT status, nebius_job_id, detail_json, stage_events_json
+                SELECT status, nebius_job_id, detail_json, stage_events_json, created_at
                 FROM sessions WHERE id = ?
                 """,
                 (session_id,),
@@ -133,6 +152,7 @@ class SessionStore:
             "nebius_job_id": row["nebius_job_id"],
             "detail": SessionDetail.model_validate_json(row["detail_json"]),
             "stage_events": json.loads(row["stage_events_json"]),
+            "created_at": str(row["created_at"]),
         }
 
     def append_stage_event(
@@ -174,6 +194,51 @@ class SessionStore:
         with self._connect() as conn:
             row = conn.execute("SELECT COUNT(*) AS c FROM sessions").fetchone()
         return int(row["c"]) if row else 0
+
+    def list_expired_session_ids(
+        self,
+        ttl_hours: int = 24,
+        now_utc: datetime | None = None,
+    ) -> list[str]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT id, created_at FROM sessions").fetchall()
+        now = now_utc or datetime.now(timezone.utc)
+        return [
+            str(row["id"])
+            for row in rows
+            if is_timestamp_expired(str(row["created_at"]), ttl_hours=ttl_hours, now_utc=now)
+        ]
+
+    def purge_expired_sessions(
+        self,
+        delete_storage_fn: Callable[[str], int] | None = None,
+        ttl_hours: int = 24,
+        now_utc: datetime | None = None,
+        protected_ids: set[str] | None = None,
+    ) -> list[str]:
+        """Delete expired session rows/storage prefixes and prune old rate-limit entries."""
+        protected = protected_ids or set()
+        now = now_utc or datetime.now(timezone.utc)
+        expired_ids = [
+            sid
+            for sid in self.list_expired_session_ids(ttl_hours=ttl_hours, now_utc=now)
+            if sid not in protected
+        ]
+        purged: list[str] = []
+        for sid in expired_ids:
+            if delete_storage_fn is not None:
+                try:
+                    delete_storage_fn(sid)
+                except Exception:
+                    pass
+            if self.delete_session(sid):
+                purged.append(sid)
+
+        cutoff = now.timestamp() - 3600
+        with self._connect() as conn:
+            conn.execute("DELETE FROM gpu_rate_limits WHERE created_epoch < ?", (cutoff,))
+            conn.commit()
+        return purged
 
     def check_and_record_gpu_job(
         self,

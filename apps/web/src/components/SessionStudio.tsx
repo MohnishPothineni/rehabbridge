@@ -212,8 +212,10 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const [retakeMode, setRetakeMode] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedMime, setSelectedMime] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadedClip, setUploadedClip] = useState<{
     name: string;
     sizeBytes: number;
@@ -257,6 +259,18 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
       eventSourceRef.current?.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedFile]);
 
   // One-click privacy purge state
   const [deleting, setDeleting] = useState(false);
@@ -302,6 +316,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const handleUpload = async () => {
     if (!selectedFile || !selectedMime) return;
     setUploadError(null);
+    setUploadProgress(0);
     setUploading(true);
     try {
       const presigned = await requestUploadUrl(session.id, {
@@ -309,7 +324,9 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
         size_bytes: selectedFile.size,
         filename: selectedFile.name,
       });
-      await uploadClipToPresignedUrl(presigned, selectedFile);
+      await uploadClipToPresignedUrl(presigned, selectedFile, (pct) => {
+        setUploadProgress(pct);
+      });
       setTraceState((prev) => ({
         ...prev,
         storage: {
@@ -340,6 +357,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     setSelectedFile(null);
     setSelectedMime(null);
     setUploadedClip(null);
+    setUploadProgress(0);
     setUploadError(null);
     setAnalysisError(null);
     setAnalysisEvents([]);
@@ -448,6 +466,10 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const frames = session.telemetry.frames;
   const duration = session.telemetry.duration_sec;
   const videoUrl = session.telemetry.video_url ?? null;
+  const skeletonVideoUrl = session.telemetry.skeleton_video_url ?? null;
+  const [videoViewMode, setVideoViewMode] = useState<"original" | "skeleton">("original");
+  const activeVideoUrl =
+    videoViewMode === "skeleton" && skeletonVideoUrl ? skeletonVideoUrl : videoUrl;
   const isStop = session.assessment.red_flag_override;
   const lifecycle = session.lifecycle_status ?? "complete";
   const isRetakeUploadState =
@@ -508,7 +530,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     }
 
     let rafId = 0;
-    const videoEl = videoUrl ? videoRef.current : null;
+    const videoEl = activeVideoUrl ? videoRef.current : null;
     if (videoEl) {
       void videoEl.play().catch(() => {
         setPlaying(false);
@@ -541,7 +563,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     };
     rafId = requestAnimationFrame(tickSynthetic);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, duration, videoUrl]);
+  }, [playing, duration, activeVideoUrl]);
 
   useEffect(() => {
     if (isStop || duration <= 0) return;
@@ -1000,6 +1022,52 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                     )}
                   </div>
 
+                  {previewUrl && !uploadedClip && (
+                    <div
+                      data-testid="preupload-video-preview"
+                      className="overflow-hidden rounded-[4px] border bg-[#101418]"
+                      style={{ borderColor: "var(--rule-strong)" }}
+                    >
+                      <div
+                        className="border-b bg-[var(--tray-bg)] px-3 py-1.5 text-[0.78rem] font-semibold text-[var(--ink-tray-muted)]"
+                        style={{ borderColor: "var(--rule-hairline)" }}
+                      >
+                        {t.studio.previewClipLabel}
+                      </div>
+                      <video
+                        src={previewUrl}
+                        controls
+                        playsInline
+                        muted
+                        className="block max-h-[260px] w-full bg-[#101418] object-contain"
+                      />
+                    </div>
+                  )}
+
+                  {uploading && (
+                    <div
+                      data-testid="upload-progress-bar"
+                      role="progressbar"
+                      aria-label={t.studio.uploadingPercent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={uploadProgress}
+                      className="space-y-1.5 rounded-[3px] border bg-[var(--tray-bg)] p-3"
+                      style={{ borderColor: "var(--rule-hairline)" }}
+                    >
+                      <div className="flex items-center justify-between text-[0.8rem] font-semibold text-[var(--ink-primary)]">
+                        <span>{t.studio.uploadingPercent}</span>
+                        <span className="font-mono-tabular">{uploadProgress}%</span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[var(--rule-hairline)]">
+                        <div
+                          className="h-full bg-[var(--status-active)] transition-[width] duration-150"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
                   {uploadError && (
                     <div
                       role="alert"
@@ -1136,9 +1204,11 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   showGoniometer={showGoniometer}
                   showLandmarks={showLandmarks}
                   showRefBand={showRefBand}
-                  videoUrl={videoUrl}
+                  videoUrl={activeVideoUrl}
                   videoRef={videoRef}
                   isSyntheticDemo={session.is_synthetic_demo}
+                  isSkeletonPreview={videoViewMode === "skeleton" && Boolean(skeletonVideoUrl)}
+                  skeletonBadgeLabel={t.studio.skeletonBadge}
                   onVideoTimeUpdate={(t) => {
                     currentTimeRef.current = t;
                     setCurrentTime(t);
@@ -1197,6 +1267,73 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {videoUrl && skeletonVideoUrl && (
+                    <div className="mr-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[0.78rem] font-semibold text-[var(--ink-muted)]">
+                        {t.studio.videoViewLabel}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="video-mode-original"
+                        aria-pressed={videoViewMode === "original"}
+                        onClick={() => {
+                          setPlaying(false);
+                          const savedTime = currentTimeRef.current;
+                          setVideoViewMode("original");
+                          requestAnimationFrame(() => {
+                            if (videoRef.current) videoRef.current.currentTime = savedTime;
+                          });
+                        }}
+                        className="min-h-[44px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
+                        style={{
+                          borderColor:
+                            videoViewMode === "original"
+                              ? "var(--status-active)"
+                              : "var(--rule-hairline)",
+                          backgroundColor:
+                            videoViewMode === "original"
+                              ? "var(--status-active-tint)"
+                              : "var(--plate-bg)",
+                          color:
+                            videoViewMode === "original"
+                              ? "var(--status-active)"
+                              : "var(--ink-muted)",
+                        }}
+                      >
+                        {t.studio.videoOriginal}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="video-mode-skeleton"
+                        aria-pressed={videoViewMode === "skeleton"}
+                        onClick={() => {
+                          setPlaying(false);
+                          const savedTime = currentTimeRef.current;
+                          setVideoViewMode("skeleton");
+                          requestAnimationFrame(() => {
+                            if (videoRef.current) videoRef.current.currentTime = savedTime;
+                          });
+                        }}
+                        className="min-h-[44px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
+                        style={{
+                          borderColor:
+                            videoViewMode === "skeleton"
+                              ? "var(--status-active)"
+                              : "var(--rule-hairline)",
+                          backgroundColor:
+                            videoViewMode === "skeleton"
+                              ? "var(--status-active-tint)"
+                              : "var(--plate-bg)",
+                          color:
+                            videoViewMode === "skeleton"
+                              ? "var(--status-active)"
+                              : "var(--ink-muted)",
+                        }}
+                      >
+                        {t.studio.videoSkeleton}
+                      </button>
+                    </div>
+                  )}
                   <span className="mr-1 inline-flex items-center gap-1 text-[0.78rem] font-semibold text-[var(--ink-muted)]">
                     <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
                     Layers:

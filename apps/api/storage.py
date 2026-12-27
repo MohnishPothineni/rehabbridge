@@ -309,6 +309,35 @@ class LocalDiskStorageAdapter:
         shutil.rmtree(folder)
         return count
 
+    def purge_expired_session_dirs(
+        self,
+        ttl_hours: int = OBJECT_TTL_HOURS,
+        now_epoch: float | None = None,
+    ) -> int:
+        """Remove local session folders older than ttl_hours (never touches outside sessions/)."""
+        sessions_root = (self.base_dir / "sessions").resolve()
+        if not sessions_root.is_dir():
+            return 0
+        now = time.time() if now_epoch is None else now_epoch
+        cutoff = now - (ttl_hours * 3600)
+        removed = 0
+        for entry in list(sessions_root.iterdir()):
+            if not entry.is_dir() or not SESSION_ID_RE.match(entry.name):
+                continue
+            resolved = entry.resolve()
+            if sessions_root not in resolved.parents:
+                continue
+            mtimes = [resolved.stat().st_mtime]
+            for child in resolved.rglob("*"):
+                try:
+                    mtimes.append(child.stat().st_mtime)
+                except OSError:
+                    continue
+            if max(mtimes) <= cutoff:
+                shutil.rmtree(resolved, ignore_errors=True)
+                removed += 1
+        return removed
+
     def presign_download(self, raw_key: str) -> str:
         parts = raw_key.replace("\\", "/").split("/")
         if len(parts) < 3 or parts[0] != "sessions" or ".." in parts:

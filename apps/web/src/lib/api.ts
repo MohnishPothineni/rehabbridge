@@ -93,7 +93,42 @@ export async function requestUploadUrl(
 export async function uploadClipToPresignedUrl(
   upload: UploadUrlResponse,
   file: File,
+  onProgress?: (percent: number) => void,
 ): Promise<void> {
+  if (typeof XMLHttpRequest !== "undefined") {
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open(upload.method, upload.upload_url, true);
+      for (const [key, value] of Object.entries(upload.required_headers)) {
+        xhr.setRequestHeader(key, value);
+      }
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable && evt.total > 0) {
+          onProgress?.(Math.min(100, Math.round((evt.loaded / evt.total) * 100)));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.(100);
+          resolve();
+          return;
+        }
+        let message = `Video upload failed (${xhr.status}).`;
+        try {
+          const body = JSON.parse(xhr.responseText) as { detail?: string };
+          if (body.detail) message = body.detail;
+        } catch {
+          // Ignore non-JSON error responses from S3.
+        }
+        reject(new Error(message));
+      };
+      xhr.onerror = () => reject(new Error("Network error during video upload. Please try again."));
+      xhr.onabort = () => reject(new Error("Video upload canceled."));
+      xhr.send(file);
+    });
+    return;
+  }
+
   const res = await fetch(upload.upload_url, {
     method: upload.method,
     headers: upload.required_headers,
@@ -109,6 +144,7 @@ export async function uploadClipToPresignedUrl(
     }
     throw new Error(message);
   }
+  onProgress?.(100);
 }
 
 export async function deleteSession(sessionId: string): Promise<DeleteSessionResponse> {

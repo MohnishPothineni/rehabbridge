@@ -121,6 +121,25 @@ export interface UiStrings {
     retakeChecklistHeading: string;
     retakeChecklistItems: [string, string, string];
     replaceClip: string;
+    previewClipLabel: string;
+    uploadingPercent: string;
+    videoViewLabel: string;
+    videoOriginal: string;
+    videoSkeleton: string;
+    skeletonBadge: string;
+  };
+  notFound: {
+    title: string;
+    body: string;
+    metaNote: string;
+    returnBoard: string;
+    inspectCaseA: string;
+  };
+  errorPage: {
+    title: string;
+    body: string;
+    retry: string;
+    returnBoard: string;
   };
 }
 
@@ -277,6 +296,25 @@ const EN: UiStrings = {
       "Prop your phone steady at waist/chest height on a fixed surface.",
     ],
     replaceClip: "Choose a different clip",
+    previewClipLabel: "Local clip preview — confirm full body & lighting before uploading",
+    uploadingPercent: "Uploading clip",
+    videoViewLabel: "Video:",
+    videoOriginal: "Original clip",
+    videoSkeleton: "Skeleton-only preview",
+    skeletonBadge: "Skeleton-only preview · no home background",
+  },
+  notFound: {
+    title: "Screening session unavailable",
+    body: "Private session links and uploaded clips auto-delete after 24 hours, or immediately when you click Delete My Video & Data Now. Check your link or start a new screening.",
+    metaNote: "HTTP 404 · 24h auto-expiry or manual purge",
+    returnBoard: "Return to triage board",
+    inspectCaseA: "Inspect Case A sample",
+  },
+  errorPage: {
+    title: "Something interrupted this screen",
+    body: "Your privacy settings are intact. Try reloading this view or return to the triage board.",
+    retry: "Try again",
+    returnBoard: "Return to triage board",
   },
 };
 
@@ -433,6 +471,25 @@ const ES: UiStrings = {
       "Apoye el celular firme a la altura de la cintura/pecho en una superficie fija.",
     ],
     replaceClip: "Elegir otro clip",
+    previewClipLabel: "Vista previa local — confirme cuerpo completo e iluminación antes de subir",
+    uploadingPercent: "Subiendo clip",
+    videoViewLabel: "Video:",
+    videoOriginal: "Clip original",
+    videoSkeleton: "Vista solo esqueleto",
+    skeletonBadge: "Vista solo esqueleto · sin fondo doméstico",
+  },
+  notFound: {
+    title: "Sesión de evaluación no disponible",
+    body: "Los enlaces privados y los videos se borran automáticamente tras 24 horas o de inmediato al eliminar sus datos. Revise el enlace o inicie una nueva evaluación.",
+    metaNote: "HTTP 404 · Expiración 24 h o borrado manual",
+    returnBoard: "Volver al tablero",
+    inspectCaseA: "Ver ejemplo Caso A",
+  },
+  errorPage: {
+    title: "Algo interrumpió esta pantalla",
+    body: "Su configuración de privacidad está intacta. Intente recargar esta vista o vuelva al tablero.",
+    retry: "Intentar de nuevo",
+    returnBoard: "Volver al tablero",
   },
 };
 
@@ -589,6 +646,25 @@ const FR: UiStrings = {
       "Calez le téléphone à hauteur de taille/poitrine sur un support fixe.",
     ],
     replaceClip: "Choisir un autre clip",
+    previewClipLabel: "Aperçu local — vérifiez le corps entier et la lumière avant l'envoi",
+    uploadingPercent: "Téléversement",
+    videoViewLabel: "Vidéo :",
+    videoOriginal: "Clip original",
+    videoSkeleton: "Aperçu squelette seul",
+    skeletonBadge: "Aperçu squelette seul · sans décor domestique",
+  },
+  notFound: {
+    title: "Séance d'évaluation introuvable",
+    body: "Les liens privés et vidéos sont supprimés automatiquement après 24 heures ou immédiatement sur demande. Vérifiez votre lien ou lancez une nouvelle séance.",
+    metaNote: "HTTP 404 · Expiration 24 h ou suppression manuelle",
+    returnBoard: "Retour au tableau",
+    inspectCaseA: "Voir l'exemple Cas A",
+  },
+  errorPage: {
+    title: "Une interruption est survenue",
+    body: "Vos paramètres de confidentialité restent intacts. Réessayez ou revenez au tableau.",
+    retry: "Réessayer",
+    returnBoard: "Retour au tableau",
   },
 };
 
@@ -745,6 +821,25 @@ const HI: UiStrings = {
       "फ़ोन को कमर/छाती की ऊँचाई पर स्थिर जगह पर टिकाएँ।",
     ],
     replaceClip: "दूसरी क्लिप चुनें",
+    previewClipLabel: "स्थानीय पूर्वावलोकन — अपलोड से पहले पूरा शरीर व रोशनी जाँचें",
+    uploadingPercent: "अपलोड हो रहा है",
+    videoViewLabel: "वीडियो:",
+    videoOriginal: "मूल क्लिप",
+    videoSkeleton: "केवल स्केलेटन पूर्वावलोकन",
+    skeletonBadge: "केवल स्केलेटन · घर की पृष्ठभूमि नहीं",
+  },
+  notFound: {
+    title: "स्क्रीनिंग सत्र उपलब्ध नहीं है",
+    body: "निजी सत्र लिंक और वीडियो 24 घंटे बाद या तुरंत डेटा हटाने पर मिट जाते हैं। अपना लिंक जाँचें या नई जाँच शुरू करें।",
+    metaNote: "HTTP 404 · 24 घंटे में स्वतः हटाना या मैनुअल डिलीट",
+    returnBoard: "मुख्य बोर्ड पर लौटें",
+    inspectCaseA: "केस A उदाहरण देखें",
+  },
+  errorPage: {
+    title: "इस स्क्रीन में कोई रुकावट आई",
+    body: "आपकी गोपनीयता सेटिंग सुरक्षित हैं। फिर से प्रयास करें या मुख्य बोर्ड पर लौटें।",
+    retry: "पुनः प्रयास करें",
+    returnBoard: "मुख्य बोर्ड पर लौटें",
   },
 };
 
@@ -901,6 +996,25 @@ const AR: UiStrings = {
       "ثبّت الهاتف بارتفاع الخصر/الصدر على سطح مستقر.",
     ],
     replaceClip: "اختيار مقطع آخر",
+    previewClipLabel: "معاينة محلية — تأكد من ظهور الجسم بالكامل والإضاءة قبل الرفع",
+    uploadingPercent: "جارٍ الرفع",
+    videoViewLabel: "الفيديو:",
+    videoOriginal: "المقطع الأصلي",
+    videoSkeleton: "معاينة الهيكل العظمي فقط",
+    skeletonBadge: "معاينة الهيكل العظمي فقط · بدون خلفية المنزل",
+  },
+  notFound: {
+    title: "جلسة الفحص غير متوفرة",
+    body: "تُحذف الروابط الخاصة ومقاطع الفيديو تلقائياً بعد 24 ساعة أو فوراً عند الحذف اليدوي. تحقق من الرابط أو ابدأ فحصاً جديداً.",
+    metaNote: "HTTP 404 · انتهاء خلال 24 ساعة أو حذف يدوي",
+    returnBoard: "العودة إلى اللوحة",
+    inspectCaseA: "معاينة الحالة A",
+  },
+  errorPage: {
+    title: "حدث انقطاع في هذه الشاشة",
+    body: "إعدادات الخصوصية لديك سليمة. أعد المحاولة أو عد إلى اللوحة الرئيسية.",
+    retry: "إعادة المحاولة",
+    returnBoard: "العودة إلى اللوحة",
   },
 };
 

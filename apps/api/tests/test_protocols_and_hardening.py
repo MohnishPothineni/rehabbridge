@@ -156,7 +156,12 @@ def test_per_ip_rate_limit_blocks_6th_gpu_job_with_429(tmp_path: Path) -> None:
         tavily=LocalClinicalTavilyAdapter(),
         composio=LocalDemoComposioAdapter(),
     )
-    app = create_app(db_path=tmp_path / "sessions.db", adapters=adapters, gpu_rate_limit_per_hour=5)
+    app = create_app(
+        db_path=tmp_path / "sessions.db",
+        adapters=adapters,
+        gpu_rate_limit_per_hour=5,
+        trust_proxy_headers=True,
+    )
     client = TestClient(app)
 
     # 403/404/409 rejected requests must NOT consume IP quota
@@ -176,6 +181,9 @@ def test_per_ip_rate_limit_blocks_6th_gpu_job_with_429(tmp_path: Path) -> None:
             json={"protocol_id": "knee_mini_squat", "pain_score": 2, "consent_24h_delete": True},
         ).json()["id"]
         ids_a.append(sid)
+        clip = storage.base_dir / "sessions" / sid / "input.mp4"
+        clip.parent.mkdir(parents=True, exist_ok=True)
+        clip.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"0" * 32)
         res = client.post(f"/api/sessions/{sid}/analyze", headers={"X-Forwarded-For": "203.0.113.10"})
         assert res.status_code == 202
 
@@ -184,6 +192,9 @@ def test_per_ip_rate_limit_blocks_6th_gpu_job_with_429(tmp_path: Path) -> None:
         "/api/sessions",
         json={"protocol_id": "knee_mini_squat", "pain_score": 2, "consent_24h_delete": True},
     ).json()["id"]
+    clip_6 = storage.base_dir / "sessions" / sid_6 / "input.mp4"
+    clip_6.parent.mkdir(parents=True, exist_ok=True)
+    clip_6.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"0" * 32)
     blocked = client.post(f"/api/sessions/{sid_6}/analyze", headers={"X-Forwarded-For": "203.0.113.10"})
     assert blocked.status_code == 429
     assert int(blocked.headers["Retry-After"]) >= 1

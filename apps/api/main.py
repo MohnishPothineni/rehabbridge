@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from adapters import ExternalAdapters
 from cases_data import REFERENCE_CASES, list_case_summaries
-from db import SessionStore, utc_now_iso
+from db import SessionStore, is_timestamp_expired, utc_now_iso
 from safety_gate import (
     build_initial_session_detail,
     enforce_post_ai_safety,
@@ -61,10 +61,24 @@ from storage import (
 )
 
 
+ACTIVE_ANALYSIS_STATUSES = frozenset(
+    {
+        "queued",
+        "gpu_provisioning",
+        "gpu_running",
+        "tavily_retrieval",
+        "nemotron_reasoning",
+    }
+)
+
+
 def create_app(
     db_path: str | Path | None = None,
     adapters: ExternalAdapters | None = None,
     gpu_rate_limit_per_hour: int | None = None,
+    trust_proxy_headers: bool | None = None,
+    session_ttl_hours: int = OBJECT_TTL_HOURS,
+    sweep_interval_sec: float = 300.0,
 ) -> FastAPI:
     store = SessionStore(db_path=db_path)
     ports = adapters or ExternalAdapters.default()
@@ -73,6 +87,14 @@ def create_app(
         if gpu_rate_limit_per_hour is not None
         else int(os.environ.get("GPU_JOBS_PER_IP_PER_HOUR", "5"))
     )
+    trust_proxy = (
+        trust_proxy_headers
+        if trust_proxy_headers is not None
+        else os.environ.get("TRUST_PROXY_HEADERS", "false").strip().lower()
+        in ("1", "true", "yes")
+    )
+    sweep_lock = threading.Lock()
+    last_sweep_state = {"ts": 0.0}
 
     api = FastAPI(
         title="RehabBridge API",
@@ -172,6 +194,38 @@ def create_app(
             }
         )
 
+    def _sweep_expired_sessions(force: bool = False) -> list[str]:
+        now_mono = time.monotonic()
+        with sweep_lock:
+            if not force and last_sweep_state["ts"] > 0 and (now_mono - last_sweep_state["ts"]) < sweep_interval_sec:
+                return []
+            last_sweep_state["ts"] = now_mono
+        purged = store.purge_expired_sessions(
+            delete_storage_fn=ports.storage.delete_session_prefix,
+            ttl_hours=session_ttl_hours,
+            protected_ids=set(REFERENCE_CASES.keys()),
+        )
+        if isinstance(ports.storage, LocalDiskStorageAdapter):
+            ports.storage.purge_expired_session_dirs(ttl_hours=session_ttl_hours)
+        return purged
+
+    def _purge_if_session_expired(
+        session_id: str, meta: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        if meta is None:
+            return None
+        created_at = meta.get("created_at")
+        if created_at and is_timestamp_expired(str(created_at), ttl_hours=session_ttl_hours):
+            try:
+                ports.storage.delete_session_prefix(session_id)
+            except Exception:
+                pass
+            store.delete_session(session_id)
+            return None
+        return meta
+
+    _sweep_expired_sessions(force=True)
+
     @api.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "rehabbridge-api"}
@@ -191,6 +245,7 @@ def create_app(
 
     @api.post("/api/sessions", response_model=SessionDetail, status_code=201)
     def create_session(intake: RedFlagIntake) -> SessionDetail:
+        _sweep_expired_sessions()
         if not intake.consent_24h_delete:
             raise HTTPException(
                 status_code=422,
@@ -265,10 +320,11 @@ def create_app(
 
     @api.get("/api/sessions/{session_id}", response_model=SessionDetail)
     def get_session(session_id: str, request: Request) -> SessionDetail:
+        _sweep_expired_sessions()
         case = REFERENCE_CASES.get(session_id)
         if case is not None:
             return case
-        meta = store.get_session_meta(session_id)
+        meta = _purge_if_session_expired(session_id, store.get_session_meta(session_id))
         if meta is not None:
             return _hydrate_session_detail(
                 session_id, meta, str(request.base_url).rstrip("/")
@@ -284,9 +340,10 @@ def create_app(
                 status_code=403,
                 detail="Protected reference cases are read-only.",
             )
-        session = store.get_session(session_id)
-        if session is None:
+        meta = _purge_if_session_expired(session_id, store.get_session_meta(session_id))
+        if meta is None:
             raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+        session: SessionDetail = meta["detail"]
         if session.assessment.red_flag_override:
             raise HTTPException(
                 status_code=409,
@@ -691,7 +748,7 @@ def create_app(
                 status_code=403,
                 detail="Protected reference cases are read-only.",
             )
-        meta = store.get_session_meta(session_id)
+        meta = _purge_if_session_expired(session_id, store.get_session_meta(session_id))
         if meta is None:
             raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
         detail: SessionDetail = meta["detail"]
@@ -700,13 +757,26 @@ def create_app(
                 status_code=409,
                 detail="Analysis blocked: session halted by deterministic red-flag safety gate.",
             )
+        if str(meta["status"]) in ACTIVE_ANALYSIS_STATUSES:
+            raise HTTPException(
+                status_code=409,
+                detail="Analysis is already running for this session.",
+            )
+        if not _session_has_uploaded_clip(session_id, detail):
+            raise HTTPException(
+                status_code=400,
+                detail="No uploaded video clip found for this session. Upload an MP4 or MOV clip before starting 3D pose analysis.",
+            )
 
-        forwarded = request.headers.get("x-forwarded-for", "").strip()
-        client_ip = (
-            forwarded.split(",", 1)[0].strip()
-            if forwarded
-            else (request.client.host if request.client else "unknown")
-        )
+        if trust_proxy:
+            forwarded = request.headers.get("x-forwarded-for", "").strip()
+            client_ip = (
+                forwarded.split(",", 1)[0].strip()
+                if forwarded
+                else (request.client.host if request.client else "unknown")
+            )
+        else:
+            client_ip = request.client.host if request.client else "unknown"
         allowed, retry_after = store.check_and_record_gpu_job(
             client_ip=client_ip, limit=rate_limit, window_sec=3600
         )
@@ -752,7 +822,7 @@ def create_app(
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
 
-        if store.get_session_meta(session_id) is None:
+        if _purge_if_session_expired(session_id, store.get_session_meta(session_id)) is None:
             raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
 
         last_event_id_raw = request.headers.get("last-event-id", "").strip()
@@ -797,7 +867,10 @@ def create_app(
                 status_code=422,
                 detail="Select at least one care action to execute.",
             )
-        detail = REFERENCE_CASES.get(session_id) or store.get_session(session_id)
+        detail = REFERENCE_CASES.get(session_id)
+        if detail is None:
+            meta = _purge_if_session_expired(session_id, store.get_session_meta(session_id))
+            detail = meta["detail"] if meta is not None else None
         if detail is None:
             raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
 
@@ -845,7 +918,10 @@ def create_app(
     async def authorize_composio(
         session_id: str, req: ComposioAuthorizeRequest
     ) -> ComposioAuthorizeResponse:
-        detail = REFERENCE_CASES.get(session_id) or store.get_session(session_id)
+        detail = REFERENCE_CASES.get(session_id)
+        if detail is None:
+            meta = _purge_if_session_expired(session_id, store.get_session_meta(session_id))
+            detail = meta["detail"] if meta is not None else None
         if detail is None:
             raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
         return await ports.composio.authorize_toolkit(
@@ -861,8 +937,8 @@ def create_app(
                 status_code=403,
                 detail="Protected reference cases are read-only and cannot be deleted.",
             )
-        existing = store.get_session(session_id)
-        if existing is None:
+        meta = _purge_if_session_expired(session_id, store.get_session_meta(session_id))
+        if meta is None:
             raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
 
         deleted_objects = ports.storage.delete_session_prefix(session_id)
