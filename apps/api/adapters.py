@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, Protocol, Sequence
 
 from compute import ComputeJobResult, build_default_compute_adapter
-from composio_client import build_default_composio_adapter
+from composio_adapter import build_default_composio_adapter
 from safety_gate import SafetyGateResult
 from schemas import (
     ClinicalCitation,

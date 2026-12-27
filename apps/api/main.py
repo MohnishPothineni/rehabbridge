@@ -22,7 +22,7 @@ from safety_gate import (
     enforce_post_ai_safety,
     evaluate_red_flags,
 )
-from composio_client import RedFlagActionBlockedError, resolve_target_user_id
+from composio_adapter import RedFlagActionBlockedError, resolve_target_user_id
 from schemas import (
     ClinicalAssessment,
     ComposioActionRequest,

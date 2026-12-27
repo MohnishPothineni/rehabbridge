@@ -19,7 +19,7 @@ if str(WORKER_DIR) not in sys.path:
     sys.path.insert(0, str(WORKER_DIR))
 
 from adapters import ExternalAdapters
-from composio_client import LocalDemoComposioAdapter
+from composio_adapter import LocalDemoComposioAdapter
 from compute import ComputeJobResult
 from kinematics import analyze_protocol, pelvic_drop_deg, shoulder_abduction_deg
 from main import create_app

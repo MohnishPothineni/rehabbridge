@@ -12,11 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from adapters import ExternalAdapters
 from cases_data import REFERENCE_CASES
-from composio_client import (
+from composio_adapter import (
     ComposioV3Adapter,
     LocalDemoComposioAdapter,
     build_calendar_arguments,
     build_gmail_arguments,
+    build_notion_arguments,
     resolve_notion_create_slug,
     resolve_target_user_id,
 )
@@ -42,7 +43,20 @@ class _FakeComposioSession:
 
     async def execute(self, tool_slug: str, arguments: dict):
         self.executed.append((tool_slug, arguments))
-        return {"data": {"url": f"https://example.test/receipt/{tool_slug.lower()}"}}
+        if tool_slug == "NOTION_SEARCH_NOTION_PAGE":
+            return SimpleNamespace(
+                data={"results": [{"id": "auto-page-123"}]},
+                error=None,
+            )
+        if tool_slug == "GMAIL_GET_PROFILE":
+            return SimpleNamespace(
+                data={"emailAddress": "connected-demo@example.org"},
+                error=None,
+            )
+        return SimpleNamespace(
+            data={"htmlLink": f"https://example.test/receipt/{tool_slug.lower()}"},
+            error=None,
+        )
 
 
 class _FakeAsyncComposio:
@@ -78,6 +92,12 @@ def test_payload_builders_enforce_primary_calendar_slug_and_skeleton_privacy() -
 
     assert resolve_notion_create_slug(["NOTION_CREATE_PAGE"]) == "NOTION_CREATE_PAGE"
     assert resolve_notion_create_slug(["NOTION_CREATE_A_PAGE", "NOTION_CREATE_PAGE"]) == "NOTION_CREATE_A_PAGE"
+    assert resolve_notion_create_slug(["NOTION_CREATE_NOTION_PAGE", "NOTION_CREATE_A_PAGE"]) == "NOTION_CREATE_NOTION_PAGE"
+
+    notion_args = build_notion_arguments(case_a, parent_page_id="parent-abc")
+    assert notion_args["parent_id"] == "parent-abc"
+    assert "RehabBridge" in notion_args["title"]
+    assert "markdown" in notion_args and "±4°" in notion_args["markdown"]
 
     # Default skeleton_only=True excludes raw home background video_url
     mail_skel = build_gmail_arguments(case_a, "doc@example.com", skeleton_only=True)
@@ -96,6 +116,9 @@ def test_payload_builders_enforce_primary_calendar_slug_and_skeleton_privacy() -
 
 
 def test_composio_v3_adapter_async_lifecycle_and_notion_schema_slug() -> None:
+    # Regression guard: ensure local module names never shadow PyPI `composio_client`.
+    from composio import AsyncComposio  # noqa: F401
+
     fake_client = _FakeAsyncComposio(available_tools=["NOTION_CREATE_PAGE", "GMAIL_SEND_EMAIL"])
     adapter = ComposioV3Adapter(
         api_key="comp-test",
@@ -124,7 +147,10 @@ def test_composio_v3_adapter_async_lifecycle_and_notion_schema_slug() -> None:
         "GMAIL_SEND_EMAIL",
     ]
     assert all(r.status == "ok" and r.external_url is not None for r in receipts)
-    assert fake_client.session.executed[0][1]["calendar_id"] == "primary"
+    exec_map = {slug: args for slug, args in fake_client.session.executed}
+    assert exec_map["GOOGLECALENDAR_CREATE_EVENT"]["calendar_id"] == "primary"
+    assert exec_map["NOTION_CREATE_PAGE"]["parent_id"] == "auto-page-123"
+    assert exec_map["GMAIL_SEND_EMAIL"]["recipient_email"] == "connected-demo@example.org"
     assert receipts[2].privacy_mode == "skeleton_only"
 
 
@@ -201,7 +227,7 @@ def test_composio_http_seam_dual_mode_red_flag_filter_and_trace_persistence(
     assert act_res.status_code == 200
     fetched = client.get(f"/api/sessions/{sid}").json()
     assert len(fetched["trace"]["composio"]) == 2
-    assert fetched["trace"]["composio"][0]["tool"] == "NOTION_CREATE_A_PAGE"
+    assert fetched["trace"]["composio"][0]["tool"] == "NOTION_CREATE_NOTION_PAGE"
 
     # 5. Missing session -> 404, empty actions -> 422
     assert (

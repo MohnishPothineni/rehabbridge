@@ -13,7 +13,7 @@ test.describe("Ticket 07 — Dual-mode Composio v3 care actions", () => {
     const receipts = page.getByTestId("care-receipts");
     await expect(receipts).toBeVisible();
     await expect(receipts).toContainText("GOOGLECALENDAR_CREATE_EVENT");
-    await expect(receipts).toContainText("NOTION_CREATE_A_PAGE");
+    await expect(receipts).toContainText("NOTION_CREATE_NOTION_PAGE");
     await expect(receipts).toContainText("GMAIL_SEND_EMAIL");
     await expect(receipts).toContainText("skeleton_only");
 

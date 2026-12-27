@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from adapters import ExternalAdapters
-from composio_client import LocalDemoComposioAdapter
+from composio_adapter import LocalDemoComposioAdapter
 from compute import LocalComputeAdapter
 from main import create_app
 from schemas import PoseTelemetry, RedFlagIntake

@@ -20,7 +20,11 @@ from schemas import (
 DEMO_USER_ID_DEFAULT = "rehabbridge_demo_workspace"
 DEMO_RECIPIENT_EMAIL_DEFAULT = "demo-clinician@example.com"
 ALLOWED_STOP_ACTIONS = frozenset({"clinician_booking", "clinician_referral_email"})
-NOTION_CREATE_CANDIDATES = ("NOTION_CREATE_A_PAGE", "NOTION_CREATE_PAGE")
+NOTION_CREATE_CANDIDATES = (
+    "NOTION_CREATE_NOTION_PAGE",
+    "NOTION_CREATE_A_PAGE",
+    "NOTION_CREATE_PAGE",
+)
 
 
 class RedFlagActionBlockedError(ValueError):
@@ -103,24 +107,35 @@ def build_notion_arguments(
     detail: SessionDetail,
     parent_page_id: str | None = None,
 ) -> dict[str, Any]:
-    """Build structured ROM recovery tracker payload for Notion page creation."""
+    """Build verified Composio v3.1 NOTION_CREATE_NOTION_PAGE payload."""
     m = detail.telemetry.metrics
     title = f"RehabBridge {detail.case_code} — {detail.protocol_name} (Δ {m.asymmetry_delta_deg:.1f}°)"
     hazards = [h.hazard for h in detail.assessment.environment_hazards]
-    citations = [f"[{c.id}] {c.title} ({c.domain})" for c in detail.assessment.citations]
+    drills = [f"- {d.title} ({d.dosage})" for d in detail.assessment.drills]
+    citations = [f"- [{c.id}] {c.title} ({c.domain}) — {c.url}" for c in detail.assessment.citations]
+    markdown_lines = [
+        f"## {detail.protocol_name} ({detail.case_code})",
+        "",
+        f"- **{m.left_label}:** {m.left_peak_rom_deg:.1f}°",
+        f"- **{m.right_label}:** {m.right_peak_rom_deg:.1f}°",
+        f"- **L/R asymmetry delta:** Δ {m.asymmetry_delta_deg:.1f}° (±{detail.telemetry.quality.estimated_error_deg:.0f}° optical estimate)",
+        f"- **Detected reps:** {m.rep_count}",
+        "",
+        "### Room & fall-risk cues",
+        *([f"- {hz}" for hz in hazards] if hazards else ["- None flagged"]),
+        "",
+        "### Suggested low-risk drills",
+        *(drills if drills else ("- None assigned",)),
+        "",
+        "### Verified public-health citations",
+        *(citations if citations else ("- None",)),
+        "",
+        f"_{detail.assessment.disclaimer}_",
+    ]
     return {
-        "parent": {"page_id": parent_page_id or os.environ.get("COMPOSIO_NOTION_PARENT_PAGE_ID", "demo-parent-page")},
-        "properties": {
-            "title": [{"text": {"content": title}}],
-        },
-        "metadata": {
-            "left_peak_rom_deg": m.left_peak_rom_deg,
-            "right_peak_rom_deg": m.right_peak_rom_deg,
-            "asymmetry_delta_deg": m.asymmetry_delta_deg,
-            "estimated_error_deg": detail.telemetry.quality.estimated_error_deg,
-            "hazards": hazards,
-            "citations": citations,
-        },
+        "parent_id": parent_page_id or os.environ.get("COMPOSIO_NOTION_PARENT_PAGE_ID", "demo-parent-page"),
+        "title": title,
+        "markdown": "\n".join(markdown_lines),
     }
 
 
@@ -190,17 +205,37 @@ def build_gmail_arguments(
     }
 
 
+def _extract_result_data(result: Any) -> dict[str, Any] | None:
+    if isinstance(result, dict):
+        data = result.get("data")
+        return data if isinstance(data, dict) else result
+    data = getattr(result, "data", None)
+    return data if isinstance(data, dict) else None
+
+
+def _extract_error(result: Any) -> str | None:
+    if isinstance(result, dict):
+        err = result.get("error")
+    else:
+        err = getattr(result, "error", None)
+    if err:
+        return str(err)
+    return None
+
+
 def _extract_external_url(result: Any) -> str | None:
-    if not isinstance(result, dict):
-        return None
-    for key in ("external_url", "htmlLink", "url"):
-        val = result.get(key)
-        if isinstance(val, str) and val.startswith(("http://", "https://")):
-            return val
-    data = result.get("data")
+    candidates: list[dict[str, Any]] = []
+    if isinstance(result, dict):
+        candidates.append(result)
+    data = _extract_result_data(result)
     if isinstance(data, dict):
-        for key in ("htmlLink", "url", "external_url", "link"):
-            val = data.get(key)
+        candidates.append(data)
+        nested = data.get("response_data")
+        if isinstance(nested, dict):
+            candidates.append(nested)
+    for mapping in candidates:
+        for key in ("external_url", "htmlLink", "url", "link"):
+            val = mapping.get(key)
             if isinstance(val, str) and val.startswith(("http://", "https://")):
                 return val
     return None
@@ -287,6 +322,52 @@ class ComposioV3Adapter:
             )
             notion_slug = resolve_notion_create_slug(_extract_available_tool_slugs(session))
 
+            resolved_notion_parent = self.notion_parent_page_id
+            if "notion_log" in req.actions and not resolved_notion_parent:
+                try:
+                    search_res = await session.execute(
+                        tool_slug="NOTION_SEARCH_NOTION_PAGE",
+                        arguments={"query": "", "page_size": 5},
+                    )
+                    sdata = _extract_result_data(search_res) or {}
+                    results = sdata.get("results")
+                    if not isinstance(results, list):
+                        results = (sdata.get("response_data") or {}).get("results")
+                    if isinstance(results, list):
+                        for item in results:
+                            if not isinstance(item, dict):
+                                continue
+                            # Notion Person Profile pages cannot hold child content.
+                            if "app.notion.com/p/" in str(item.get("url") or ""):
+                                continue
+                            first_id = item.get("id")
+                            if isinstance(first_id, str) and first_id.strip():
+                                resolved_notion_parent = first_id.strip()
+                                break
+                except Exception:
+                    pass
+
+            resolved_recipient = recipient
+            has_gmail_action = any(a in ("gmail_report", "clinician_referral_email") for a in req.actions)
+            if (
+                has_gmail_action
+                and not req.recipient_email
+                and self.demo_recipient_email == DEMO_RECIPIENT_EMAIL_DEFAULT
+            ):
+                try:
+                    prof_res = await session.execute(
+                        tool_slug="GMAIL_GET_PROFILE",
+                        arguments={"user_id": "me"},
+                    )
+                    pdata = _extract_result_data(prof_res) or {}
+                    email_addr = pdata.get("emailAddress") or (
+                        pdata.get("response_data") or {}
+                    ).get("emailAddress")
+                    if isinstance(email_addr, str) and "@" in email_addr:
+                        resolved_recipient = email_addr.strip()
+                except Exception:
+                    pass
+
             for action in req.actions:
                 if action in ("calendar_schedule", "clinician_booking"):
                     tool_slug = "GOOGLECALENDAR_CREATE_EVENT"
@@ -296,7 +377,7 @@ class ComposioV3Adapter:
                     privacy_mode = "metrics_only"
                 elif action == "notion_log":
                     tool_slug = notion_slug
-                    args = build_notion_arguments(detail, self.notion_parent_page_id or None)
+                    args = build_notion_arguments(detail, resolved_notion_parent or None)
                     privacy_mode = "metrics_only"
                 else:
                     tool_slug = "GMAIL_SEND_EMAIL"
@@ -304,20 +385,26 @@ class ComposioV3Adapter:
                     effective_skeleton = True if is_ref else req.skeleton_only
                     args = build_gmail_arguments(
                         detail,
-                        recipient_email=recipient,
+                        recipient_email=resolved_recipient,
                         skeleton_only=effective_skeleton,
                         is_referral=is_ref,
                     )
                     privacy_mode = "skeleton_only" if effective_skeleton else "include_raw_video"
 
                 raw_res = await session.execute(tool_slug=tool_slug, arguments=args)
+                err = _extract_error(raw_res)
+                detail_msg = (
+                    f"{action} failed: {err}"
+                    if err
+                    else f"{action} dispatched for {user_id}"
+                )
                 receipts.append(
                     ComposioReceipt(
                         tool=tool_slug,
                         mode=req.mode,
-                        status="ok",
+                        status="error" if err else "ok",
                         external_url=_extract_external_url(raw_res),
-                        detail=f"{action} dispatched for {user_id}",
+                        detail=detail_msg,
                         privacy_mode=privacy_mode,
                     )
                 )
@@ -385,7 +472,7 @@ class LocalDemoComposioAdapter:
                         mode=req.mode,
                         status="demo_preview_ok",
                         external_url=None,
-                        detail=args["properties"]["title"][0]["text"]["content"],
+                        detail=args["title"],
                         privacy_mode="metrics_only",
                     )
                 )
