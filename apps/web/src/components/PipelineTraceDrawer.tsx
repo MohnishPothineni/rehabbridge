@@ -11,6 +11,17 @@ interface PipelineTraceDrawerProps {
   dataSource: "api" | "bundled_fallback";
 }
 
+function resolveExecutionModeLabel(trace: PipelineTrace): string {
+  if (trace.is_synthetic_demo) return "SYNTHETIC DEMO RECORD";
+  const backend = trace.compute.backend.toLowerCase();
+  if (backend.includes("safety_gate") || backend.includes("skipped")) {
+    return "SAFETY GATE SHORT-CIRCUIT";
+  }
+  if (backend.includes("awaiting")) return "AWAITING VIDEO UPLOAD";
+  if (backend.includes("local")) return "LOCAL FALLBACK EXECUTION";
+  return "LIVE NEBIUS EXECUTION";
+}
+
 export function PipelineTraceDrawer({
   open,
   onClose,
@@ -48,8 +59,11 @@ export function PipelineTraceDrawer({
             <h2 className="font-display text-[1.25rem] font-bold text-[var(--ink-primary)]">
               Pipeline Trace
             </h2>
-            <p className="font-mono-tabular mt-0.5 text-[0.75rem] text-[var(--ink-muted)]">
-              {trace.is_synthetic_demo ? "SYNTHETIC DEMO RECORD" : "LIVE NEBIUS EXECUTION"} · {(trace.total_ms / 1000).toFixed(1)}s
+            <p
+              data-testid="trace-execution-mode"
+              className="font-mono-tabular mt-0.5 text-[0.75rem] text-[var(--ink-muted)]"
+            >
+              {resolveExecutionModeLabel(trace)} · {(trace.total_ms / 1000).toFixed(1)}s
             </p>
           </div>
           <button

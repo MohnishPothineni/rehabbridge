@@ -334,9 +334,9 @@ CASE_A = SessionDetail(
         ],
         tavily=TavilyTrace(domains=CLINICAL_DOMAINS, search_hits=4, extracted_pages=2),
         composio=[
-            ComposioReceipt(tool="NOTION_CREATE_A_PAGE", mode="demo_preview", status="pending_ticket_07"),
-            ComposioReceipt(tool="GOOGLECALENDAR_CREATE_EVENT", mode="demo_preview", status="pending_ticket_07"),
-            ComposioReceipt(tool="GMAIL_SEND_EMAIL", mode="demo_preview", status="pending_ticket_07"),
+            ComposioReceipt(tool="NOTION_CREATE_A_PAGE", mode="demo_preview", status="ready_in_care_plan"),
+            ComposioReceipt(tool="GOOGLECALENDAR_CREATE_EVENT", mode="demo_preview", status="ready_in_care_plan"),
+            ComposioReceipt(tool="GMAIL_SEND_EMAIL", mode="demo_preview", status="ready_in_care_plan"),
         ],
     ),
 )

@@ -132,6 +132,19 @@ export function AngleTraceChart({
           opacity="0.7"
         />
 
+        {isBalance && (
+          <text
+            x={PAD_L - 8}
+            y={PAD_T - 6}
+            textAnchor="end"
+            fill="#4B5563"
+            fontSize="9.5"
+            fontFamily="var(--font-mono)"
+          >
+            ° / %
+          </text>
+        )}
+
         {ticksY.map((deg) => (
           <g key={deg}>
             <line
@@ -150,7 +163,7 @@ export function AngleTraceChart({
               fontSize="10.5"
               fontFamily="var(--font-mono)"
             >
-              {deg}°
+              {isBalance ? deg : `${deg}°`}
             </text>
           </g>
         ))}

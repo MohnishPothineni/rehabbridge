@@ -64,6 +64,13 @@ function formatMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`;
 }
 
+function formatMetricValue(label: string, value: number): string {
+  const lower = label.toLowerCase();
+  if (lower.includes("(s)") || lower.includes("(s ")) return `${value.toFixed(1)}s`;
+  if (lower.includes("(%")) return `${value.toFixed(1)}%`;
+  return `${value.toFixed(1)}°`;
+}
+
 interface SessionStudioProps {
   session: SessionDetail;
   dataSource: "api" | "bundled_fallback";
@@ -510,6 +517,9 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
               </span>
               . Reloading this URL will return HTTP 404.
             </p>
+            <p className="mt-2 text-[0.86rem] text-[var(--ink-muted)]">
+              {t.studio.purgeExternalNote}
+            </p>
             <Link
               href="/"
               className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
@@ -590,11 +600,20 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   {frames.length > 0 && (
                     <p className="font-mono-tabular mt-2 text-[10pt]">
                       {session.telemetry.metrics.left_label}:{" "}
-                      {session.telemetry.metrics.left_peak_rom_deg.toFixed(1)} ·{" "}
-                      {session.telemetry.metrics.right_label}:{" "}
-                      {session.telemetry.metrics.right_peak_rom_deg.toFixed(1)} · Δ{" "}
-                      {session.telemetry.metrics.asymmetry_delta_deg.toFixed(1)} (±
-                      {session.telemetry.quality.estimated_error_deg.toFixed(1)}°)
+                      {formatMetricValue(
+                        session.telemetry.metrics.left_label,
+                        session.telemetry.metrics.left_peak_rom_deg,
+                      )}{" "}
+                      · {session.telemetry.metrics.right_label}:{" "}
+                      {formatMetricValue(
+                        session.telemetry.metrics.right_label,
+                        session.telemetry.metrics.right_peak_rom_deg,
+                      )}{" "}
+                      ·{" "}
+                      {session.telemetry.protocol_id === "balance_hold"
+                        ? `Tilt ${session.telemetry.metrics.asymmetry_delta_deg.toFixed(1)}°`
+                        : `Δ ${session.telemetry.metrics.asymmetry_delta_deg.toFixed(1)}°`}{" "}
+                      (±{session.telemetry.quality.estimated_error_deg.toFixed(1)}°)
                     </p>
                   )}
                 </div>
@@ -1144,8 +1163,8 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
             >
               <span>
                 {session.is_reference_case
-                  ? "Protected reference case — read-only so every judge sees it."
-                  : "Uploaded clips auto-expire from Nebius Object Storage after 24 hours."}
+                  ? t.studio.purgeNoticeProtected
+                  : t.studio.purgeNoticeLive}
               </span>
               <button
                 type="button"
@@ -1439,14 +1458,78 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       </div>
 
                       <dl className="border-t-[1.5px] text-[0.88rem]" style={{ borderColor: "var(--rule-strong)" }}>
-                        {[
-                          [session.telemetry.metrics.left_label, `${session.telemetry.metrics.left_peak_rom_deg.toFixed(1)}°`],
-                          [session.telemetry.metrics.right_label, `${session.telemetry.metrics.right_peak_rom_deg.toFixed(1)}°`],
-                          ["L/R asymmetry delta", `Δ ${session.telemetry.metrics.asymmetry_delta_deg.toFixed(1)}°`],
-                          ["Est. optical error", `±${session.telemetry.quality.estimated_error_deg.toFixed(1)}°`],
-                          ["Mean keypoint confidence", `${session.telemetry.quality.mean_confidence.toFixed(2)}`],
-                          [session.telemetry.metrics.max_deviation_label, `${session.telemetry.metrics.max_deviation_value.toFixed(1)}`],
-                        ].map(([k, v]) => (
+                        {(session.telemetry.protocol_id === "balance_hold"
+                          ? [
+                              [
+                                session.telemetry.metrics.left_label,
+                                formatMetricValue(
+                                  session.telemetry.metrics.left_label,
+                                  session.telemetry.metrics.left_peak_rom_deg,
+                                ),
+                              ],
+                              [
+                                session.telemetry.metrics.right_label,
+                                formatMetricValue(
+                                  session.telemetry.metrics.right_label,
+                                  session.telemetry.metrics.right_peak_rom_deg,
+                                ),
+                              ],
+                              [
+                                "Target pelvic tilt",
+                                `≤ ${session.telemetry.metrics.target_band_max_deg.toFixed(1)}°`,
+                              ],
+                              [
+                                "Est. optical error",
+                                `±${session.telemetry.quality.estimated_error_deg.toFixed(1)}°`,
+                              ],
+                              [
+                                "Mean keypoint confidence",
+                                `${session.telemetry.quality.mean_confidence.toFixed(2)}`,
+                              ],
+                              [
+                                session.telemetry.metrics.max_deviation_label,
+                                formatMetricValue(
+                                  session.telemetry.metrics.max_deviation_label,
+                                  session.telemetry.metrics.max_deviation_value,
+                                ),
+                              ],
+                            ]
+                          : [
+                              [
+                                session.telemetry.metrics.left_label,
+                                formatMetricValue(
+                                  session.telemetry.metrics.left_label,
+                                  session.telemetry.metrics.left_peak_rom_deg,
+                                ),
+                              ],
+                              [
+                                session.telemetry.metrics.right_label,
+                                formatMetricValue(
+                                  session.telemetry.metrics.right_label,
+                                  session.telemetry.metrics.right_peak_rom_deg,
+                                ),
+                              ],
+                              [
+                                "L/R asymmetry delta",
+                                `Δ ${session.telemetry.metrics.asymmetry_delta_deg.toFixed(1)}°`,
+                              ],
+                              [
+                                "Est. optical error",
+                                `±${session.telemetry.quality.estimated_error_deg.toFixed(1)}°`,
+                              ],
+                              [
+                                "Mean keypoint confidence",
+                                `${session.telemetry.quality.mean_confidence.toFixed(2)}`,
+                              ],
+                              [
+                                session.telemetry.metrics.max_deviation_label,
+                                formatMetricValue(
+                                  session.telemetry.metrics.max_deviation_label,
+                                  session.telemetry.metrics.max_deviation_value,
+                                ),
+                              ],
+                            ]
+                        ).map(([k, v]) => (
                           <div
                             key={k}
                             className="flex items-center justify-between border-b py-2"
@@ -1457,6 +1540,19 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           </div>
                         ))}
                       </dl>
+
+                      <div
+                        data-testid="metric-explainer"
+                        className="space-y-1.5 rounded-[3px] border bg-[var(--tray-bg)] p-3.5 text-[0.82rem] leading-relaxed text-[var(--ink-tray-muted)]"
+                        style={{ borderColor: "var(--rule-hairline)" }}
+                      >
+                        <p className="font-bold text-[var(--ink-primary)]">
+                          {t.studio.metricsExplainHeading}
+                        </p>
+                        <p>{t.studio.metricDeltaNote}</p>
+                        <p>{t.studio.metricErrorNote}</p>
+                        <p>{t.studio.metricConfidenceNote}</p>
+                      </div>
 
                       {session.assessment.environment_hazards.length > 0 && (
                         <div>

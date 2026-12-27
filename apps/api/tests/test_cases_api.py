@@ -39,6 +39,7 @@ def test_get_case_a_knee_valgus() -> None:
     assert "video_url" in data["telemetry"]
     assert data["telemetry"]["video_url"] is None
     assert len(data["assessment"]["citations"]) >= 2
+    assert all("pending_ticket" not in r["status"] for r in data["trace"]["composio"])
 
 
 def test_get_case_c_suppresses_drills() -> None:

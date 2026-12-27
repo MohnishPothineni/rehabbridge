@@ -109,6 +109,13 @@ export interface UiStrings {
     logNotion: string;
     emailGmailReport: string;
     printHandoutTitle: string;
+    metricsExplainHeading: string;
+    metricDeltaNote: string;
+    metricErrorNote: string;
+    metricConfidenceNote: string;
+    purgeNoticeProtected: string;
+    purgeNoticeLive: string;
+    purgeExternalNote: string;
   };
 }
 
@@ -244,6 +251,18 @@ const EN: UiStrings = {
     logNotion: "Log ROM recovery tracker (Notion)",
     emailGmailReport: "Email skeleton-only clinician report (Gmail)",
     printHandoutTitle: "RehabBridge Clinician Screening Handout",
+    metricsExplainHeading: "How to read these numbers",
+    metricDeltaNote:
+      "Side difference (Δ): how far apart left and right peaks are; over ~10° (or pelvic tilt > 5°) is worth noting with a clinician.",
+    metricErrorNote:
+      "Optical band (±4°): a phone camera estimates angles within roughly ±4°—not a clinic x-ray or physical goniometer.",
+    metricConfidenceNote:
+      "Keypoint confidence (0.00–1.00): how clearly the camera tracked your joints (under 0.65 triggers a retake instead of guessing).",
+    purgeNoticeProtected: "Protected reference case — read-only so every judge sees it.",
+    purgeNoticeLive:
+      "Uploaded clips auto-expire in 24 hours. Deleting removes RehabBridge's stored files and session record, not emails or calendar events already sent to external accounts.",
+    purgeExternalNote:
+      "Any emails, Notion pages, or calendar events you already exported remain in those external accounts.",
   },
 };
 
@@ -379,6 +398,18 @@ const ES: UiStrings = {
     logNotion: "Registrar progreso ROM (Notion)",
     emailGmailReport: "Enviar informe solo esqueleto al clínico (Gmail)",
     printHandoutTitle: "Hoja de evaluación clínica RehabBridge",
+    metricsExplainHeading: "Cómo leer estas cifras",
+    metricDeltaNote:
+      "Diferencia entre lados (Δ): separación entre pico izquierdo y derecho; > ~10° (o inclinación pélvica > 5°) conviene revisarlo.",
+    metricErrorNote:
+      "Margen óptico (±4°): la cámara del celular estima ángulos con ±4° aprox., no reemplaza una medición clínica.",
+    metricConfidenceNote:
+      "Confianza (0.00–1.00): claridad de rastreo articular (< 0.65 pide repetir el video en lugar de adivinar).",
+    purgeNoticeProtected: "Caso de referencia protegido — solo lectura.",
+    purgeNoticeLive:
+      "Los clips expiran en 24 h. Eliminar borra los archivos y datos de RehabBridge, no correos ni eventos ya enviados a cuentas externas.",
+    purgeExternalNote:
+      "Los correos, páginas de Notion o eventos de calendario ya exportados permanecen en esas cuentas externas.",
   },
 };
 
@@ -514,6 +545,18 @@ const FR: UiStrings = {
     logNotion: "Journaliser l'amplitude (Notion)",
     emailGmailReport: "Envoyer le rapport squelette seul (Gmail)",
     printHandoutTitle: "Fiche de bilan clinique RehabBridge",
+    metricsExplainHeading: "Comment lire ces chiffres",
+    metricDeltaNote:
+      "Écart gauche/droite (Δ) : différence entre les deux pics ; > ~10° (ou bascule pelvienne > 5°) mérite un avis clinique.",
+    metricErrorNote:
+      "Marge optique (±4°) : une caméra de téléphone estime les angles à ±4° près, pas comme un goniomètre médical.",
+    metricConfidenceNote:
+      "Confiance (0,00–1,00) : netteté du suivi des articulations (< 0,65 déclenche une nouvelle prise).",
+    purgeNoticeProtected: "Cas de référence protégé — lecture seule.",
+    purgeNoticeLive:
+      "Les clips expirent sous 24 h. La suppression efface les données de RehabBridge, pas les e-mails ni événements déjà envoyés ailleurs.",
+    purgeExternalNote:
+      "Les e-mails, pages Notion ou événements déjà exportés restent dans vos comptes externes.",
   },
 };
 
@@ -649,6 +692,18 @@ const HI: UiStrings = {
     logNotion: "ROM प्रगति रिकॉर्ड करें (Notion)",
     emailGmailReport: "स्केलेटन रिपोर्ट ईमेल करें (Gmail)",
     printHandoutTitle: "RehabBridge क्लिनिकल स्क्रीनिंग रिपोर्ट",
+    metricsExplainHeading: "इन आँकड़ों को कैसे पढ़ें",
+    metricDeltaNote:
+      "दोनों ओर का अंतर (Δ): बाएँ और दाएँ अधिकतम मान का अंतर; ~10° से अधिक (या पेल्विक टिल्ट > 5°) चिकित्सक को दिखाएँ।",
+    metricErrorNote:
+      "ऑप्टिकल सीमा (±4°): फ़ोन कैमरा लगभग ±4° के अनुमान से मापता है, यह क्लिनिकल एक्स-रे नहीं है।",
+    metricConfidenceNote:
+      "कॉन्फ़िडेंस (0.00–1.00): जोड़ों की ट्रैकिंग स्पष्टता (0.65 से कम होने पर अनुमान लगाने के बजाय दोबारा वीडियो लिया जाता है)।",
+    purgeNoticeProtected: "सुरक्षित उदाहरण केस — केवल पढ़ने के लिए।",
+    purgeNoticeLive:
+      "वीडियो 24 घंटे में स्वतः हटते हैं। हटाने से RehabBridge का डेटा मिटता है, बाहरी ईमेल/कैलेंडर में पहले भेजी गई प्रतियाँ नहीं।",
+    purgeExternalNote:
+      "पहले से भेजे गए ईमेल, Notion पेज या कैलेंडर इवेंट उन बाहरी खातों में बने रहते हैं।",
   },
 };
 
@@ -784,6 +839,18 @@ const AR: UiStrings = {
     logNotion: "تسجيل تقدم المدى الحركي (Notion)",
     emailGmailReport: "إرسال تقرير الهيكل العظمي (Gmail)",
     printHandoutTitle: "تقرير فحص RehabBridge للطبيب",
+    metricsExplainHeading: "كيفية قراءة هذه الأرقام",
+    metricDeltaNote:
+      "الفارق بين الجانبين (Δ): الفرق بين أعلى قيمة يمنى ويسرى؛ تجاوز ~10° (أو ميل الحوض > 5°) يستحق المراجعة.",
+    metricErrorNote:
+      "هامش الدقة (±4°): كاميرا الهاتف تقدّر الزوايا ضمن ±4° تقريباً وليست بديلاً عن القياس الطبي.",
+    metricConfidenceNote:
+      "موثوقية التتبع (0.00–1.00): وضوح رصد المفاصل (أقل من 0.65 يطلب إعادة التصوير بدل التخمين).",
+    purgeNoticeProtected: "حالة مرجعية محمية — للقراءة فقط.",
+    purgeNoticeLive:
+      "تنتهي صلاحية المقاطع خلال 24 ساعة. الحذف يزيل ملفات وسجل RehabBridge فقط، وليس الرسائل أو الأحداث المرسلة مسبقاً لحسابات خارجية.",
+    purgeExternalNote:
+      "أي رسائل أو صفحات Notion أو مواعيد تقويم تم تصديرها مسبقاً تبقى في تلك الحسابات الخارجية.",
   },
 };
 

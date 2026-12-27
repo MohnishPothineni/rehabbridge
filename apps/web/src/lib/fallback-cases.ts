@@ -310,9 +310,9 @@ export const FALLBACK_CASES: Record<string, SessionDetail> = {
       ],
       tavily: { domains: CLINICAL_DOMAINS, search_hits: 4, extracted_pages: 2 },
       composio: [
-        { tool: "NOTION_CREATE_A_PAGE", mode: "demo_preview", status: "pending_ticket_07" },
-        { tool: "GOOGLECALENDAR_CREATE_EVENT", mode: "demo_preview", status: "pending_ticket_07" },
-        { tool: "GMAIL_SEND_EMAIL", mode: "demo_preview", status: "pending_ticket_07" },
+        { tool: "NOTION_CREATE_A_PAGE", mode: "demo_preview", status: "ready_in_care_plan" },
+        { tool: "GOOGLECALENDAR_CREATE_EVENT", mode: "demo_preview", status: "ready_in_care_plan" },
+        { tool: "GMAIL_SEND_EMAIL", mode: "demo_preview", status: "ready_in_care_plan" },
       ],
     },
   },
