@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel, Field
 
 ProtocolId = Literal[
@@ -210,6 +210,9 @@ class SessionDetail(BaseModel):
     telemetry: PoseTelemetry
     assessment: ClinicalAssessment
     trace: PipelineTrace
+    lifecycle_status: str = "complete"
+    has_uploaded_clip: bool = False
+    stage_events: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class UploadUrlRequest(BaseModel):

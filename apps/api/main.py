@@ -8,6 +8,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -35,11 +36,16 @@ from schemas import (
     SessionDetail,
     StorageTrace,
     TavilyTrace,
+    TokenFactoryCall,
     UploadUrlRequest,
     UploadUrlResponse,
 )
-from tavily_client import APPROVED_CLINICAL_DOMAINS
-from token_factory import MAX_KEYFRAMES
+from tavily_client import APPROVED_CLINICAL_DOMAINS, LocalClinicalTavilyAdapter
+from token_factory import (
+    MAX_KEYFRAMES,
+    LocalTokenFactoryAdapter,
+    build_degraded_fallback_assessment,
+)
 from storage import (
     InvalidUploadSizeError,
     LocalDiskStorageAdapter,
@@ -88,6 +94,83 @@ def create_app(
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
+
+    def _storage_object_exists(raw_key: str) -> bool:
+        if not hasattr(ports.storage, "object_exists"):
+            return False
+        try:
+            return bool(ports.storage.object_exists(raw_key))
+        except Exception:
+            return False
+
+    def _resolve_download_url(raw_key: str, base_url: str) -> str | None:
+        if not hasattr(ports.storage, "presign_download"):
+            return None
+        url = ports.storage.presign_download(raw_key)
+        if url.startswith("/"):
+            return f"{base_url}{url}"
+        return url
+
+    def _session_has_uploaded_clip(session_id: str, detail: SessionDetail) -> bool:
+        candidates: list[str] = []
+        raw_key = detail.trace.storage.raw_key
+        if raw_key and raw_key.startswith(f"sessions/{session_id}/"):
+            candidates.append(raw_key)
+        for fallback_key in (
+            f"sessions/{session_id}/input.mp4",
+            f"sessions/{session_id}/input.mov",
+        ):
+            if fallback_key not in candidates:
+                candidates.append(fallback_key)
+        return any(_storage_object_exists(key) for key in candidates)
+
+    def _hydrate_session_detail(
+        session_id: str, meta: dict[str, Any], base_url: str
+    ) -> SessionDetail:
+        detail: SessionDetail = meta["detail"]
+        status = str(meta["status"])
+        stage_events = list(meta["stage_events"])
+        has_clip = (
+            False
+            if status == "halted_red_flag"
+            else _session_has_uploaded_clip(session_id, detail)
+        )
+        telemetry = detail.telemetry
+        if (
+            status == "complete"
+            or telemetry.video_url is not None
+            or telemetry.skeleton_video_url is not None
+        ):
+            playback_key = f"sessions/{session_id}/playback.mp4"
+            skeleton_key = f"sessions/{session_id}/skeleton.mp4"
+            video_url = telemetry.video_url
+            skeleton_url = telemetry.skeleton_video_url
+            if _storage_object_exists(playback_key):
+                fresh_video = _resolve_download_url(playback_key, base_url)
+                if fresh_video is not None:
+                    video_url = fresh_video
+            if _storage_object_exists(skeleton_key):
+                fresh_skel = _resolve_download_url(skeleton_key, base_url)
+                if fresh_skel is not None:
+                    skeleton_url = fresh_skel
+            if (
+                video_url != telemetry.video_url
+                or skeleton_url != telemetry.skeleton_video_url
+            ):
+                telemetry = telemetry.model_copy(
+                    update={
+                        "video_url": video_url,
+                        "skeleton_video_url": skeleton_url,
+                    }
+                )
+        return detail.model_copy(
+            update={
+                "telemetry": telemetry,
+                "lifecycle_status": status,
+                "has_uploaded_clip": has_clip,
+                "stage_events": stage_events,
+            }
+        )
 
     @api.get("/api/health")
     def health() -> dict[str, str]:
@@ -170,17 +253,26 @@ def create_app(
                 "ts": utc_now_iso(),
             }
 
+        detail = detail.model_copy(
+            update={
+                "lifecycle_status": status,
+                "has_uploaded_clip": False,
+                "stage_events": [stage_event],
+            }
+        )
         store.save_session(detail=detail, status=status, stage_events=[stage_event])
         return detail
 
     @api.get("/api/sessions/{session_id}", response_model=SessionDetail)
-    def get_session(session_id: str) -> SessionDetail:
+    def get_session(session_id: str, request: Request) -> SessionDetail:
         case = REFERENCE_CASES.get(session_id)
         if case is not None:
             return case
-        persisted = store.get_session(session_id)
-        if persisted is not None:
-            return persisted
+        meta = store.get_session_meta(session_id)
+        if meta is not None:
+            return _hydrate_session_detail(
+                session_id, meta, str(request.base_url).rstrip("/")
+            )
         raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
 
     @api.post("/api/sessions/{session_id}/upload-url", response_model=UploadUrlResponse)
@@ -306,6 +398,19 @@ def create_app(
         except (InvalidUploadSizeError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+        if store.get_session_meta(session_id) is not None:
+            store.append_stage_event(
+                session_id,
+                {
+                    "stage": "uploaded",
+                    "status": "ok",
+                    "raw_key": f"sessions/{session_id}/{filename}",
+                    "size_bytes": len(body),
+                    "ts": utc_now_iso(),
+                },
+                status="uploaded",
+            )
+
         return {
             "stored": True,
             "raw_key": f"sessions/{session_id}/{filename}",
@@ -324,12 +429,6 @@ def create_app(
         if not target.is_file():
             raise HTTPException(status_code=404, detail="Stored object not found.")
         return FileResponse(path=str(target))
-
-    def _resolve_download_url(raw_key: str, base_url: str) -> str:
-        url = ports.storage.presign_download(raw_key)
-        if url.startswith("/"):
-            return f"{base_url}{url}"
-        return url
 
     def _run_analysis_job(session_id: str, base_url: str) -> None:
         meta = store.get_session_meta(session_id)
@@ -414,14 +513,40 @@ def create_app(
                         "ts": utc_now_iso(),
                     }
                 )
-                query_res = ports.token_factory.generate_clinical_query(detail.intake, telemetry)
-                token_calls.append(query_res.trace_call)
+                try:
+                    query_res = ports.token_factory.generate_clinical_query(detail.intake, telemetry)
+                    token_calls.append(query_res.trace_call)
+                except Exception:
+                    query_res = LocalTokenFactoryAdapter().generate_clinical_query(
+                        detail.intake, telemetry
+                    )
+                    token_calls.append(
+                        query_res.trace_call.model_copy(
+                            update={"role": "query_generation (fallback)"}
+                        )
+                    )
 
-                grounding = ports.tavily.retrieve_clinical_guidance(
-                    query=query_res.query,
-                    protocol_id=protocol_id,
-                    urgent_only=gate.red_flag_override,
-                )
+                try:
+                    grounding = ports.tavily.retrieve_clinical_guidance(
+                        query=query_res.query,
+                        protocol_id=protocol_id,
+                        urgent_only=gate.red_flag_override,
+                    )
+                except Exception:
+                    grounding = LocalClinicalTavilyAdapter().retrieve_clinical_guidance(
+                        query=query_res.query,
+                        protocol_id=protocol_id,
+                        urgent_only=gate.red_flag_override,
+                    )
+                    on_stage(
+                        {
+                            "stage": "tavily_retrieval",
+                            "status": "FALLBACK",
+                            "detail": "Live Tavily unavailable; using curated NIH/AAOS/NHS guidance",
+                            "nebius_job_id": result.job_id,
+                            "ts": utc_now_iso(),
+                        }
+                    )
                 tavily_trace = TavilyTrace(
                     domains=grounding.domains,
                     search_hits=grounding.search_hits,
@@ -440,31 +565,65 @@ def create_app(
                 keyframe_data_urls: list[str] = []
                 for kf in telemetry.keyframes[:MAX_KEYFRAMES]:
                     try:
-                        if ports.storage.object_exists(kf.s3_key):
+                        if _storage_object_exists(kf.s3_key):
                             img_bytes = ports.storage.read_bytes(kf.s3_key)
                             b64 = base64.b64encode(img_bytes).decode("ascii")
                             keyframe_data_urls.append(f"data:image/jpeg;base64,{b64}")
                     except Exception:
                         continue
 
-                assessment_res = ports.token_factory.generate_multimodal_assessment(
-                    intake=detail.intake,
-                    telemetry=telemetry,
-                    keyframe_data_urls=keyframe_data_urls,
-                    grounding=grounding,
-                    gate=gate,
-                )
-                token_calls.extend(assessment_res.trace_calls)
+                try:
+                    assessment_res = ports.token_factory.generate_multimodal_assessment(
+                        intake=detail.intake,
+                        telemetry=telemetry,
+                        keyframe_data_urls=keyframe_data_urls,
+                        grounding=grounding,
+                        gate=gate,
+                    )
+                    assessment_obj = assessment_res.assessment
+                    token_calls.extend(assessment_res.trace_calls)
+                except Exception:
+                    assessment_obj = enforce_post_ai_safety(
+                        build_degraded_fallback_assessment(detail.intake, telemetry, grounding),
+                        gate,
+                    )
+                    token_calls.append(
+                        TokenFactoryCall(
+                            role="multimodal_assessment (fallback)",
+                            model="local_fallback",
+                            keyframes=len(keyframe_data_urls),
+                            latency_ms=0,
+                            input_tokens=0,
+                            output_tokens=0,
+                        )
+                    )
 
-                trans_res = ports.token_factory.translate_summary(
-                    assessment_res.assessment.plain_language_summary,
-                    ("en", "es", "fr", "hi", "ar"),
-                )
-                token_calls.append(trans_res.trace_call)
+                try:
+                    trans_res = ports.token_factory.translate_summary(
+                        assessment_obj.plain_language_summary,
+                        ("en", "es", "fr", "hi", "ar"),
+                    )
+                    translations = trans_res.translations
+                    token_calls.append(trans_res.trace_call)
+                except Exception:
+                    translations = {
+                        lang: assessment_obj.plain_language_summary
+                        for lang in ("en", "es", "fr", "hi", "ar")
+                    }
+                    token_calls.append(
+                        TokenFactoryCall(
+                            role="translation (fallback)",
+                            model="local_fallback",
+                            keyframes=0,
+                            latency_ms=0,
+                            input_tokens=0,
+                            output_tokens=0,
+                        )
+                    )
 
                 assessment = enforce_post_ai_safety(
-                    assessment_res.assessment.model_copy(
-                        update={"translations": trans_res.translations}
+                    assessment_obj.model_copy(
+                        update={"translations": translations}
                     ),
                     gate,
                 )

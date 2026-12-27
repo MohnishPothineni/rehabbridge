@@ -193,6 +193,16 @@ export interface SessionDetail {
   telemetry: PoseTelemetry;
   assessment: ClinicalAssessment;
   trace: PipelineTrace;
+  lifecycle_status?: string;
+  has_uploaded_clip?: boolean;
+  stage_events?: Array<{
+    stage: string;
+    status: string;
+    detail?: string;
+    nebius_job_id?: string;
+    size_bytes?: number;
+    ts?: string;
+  }>;
 }
 
 export interface UploadUrlRequest {

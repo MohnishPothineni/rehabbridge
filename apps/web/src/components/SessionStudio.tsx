@@ -48,6 +48,18 @@ import type {
 } from "@/lib/types";
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
+const ACTIVE_ANALYSIS_STATUSES = new Set([
+  "queued",
+  "gpu_provisioning",
+  "gpu_running",
+  "tavily_retrieval",
+  "nemotron_reasoning",
+]);
+const PRE_ANALYSIS_STAGES = new Set([
+  "safety_gate",
+  "upload_url_issued",
+  "uploaded",
+]);
 
 function resolveVideoMime(file: File): string | null {
   const raw = file.type.split(";", 1)[0].trim().toLowerCase();
@@ -178,7 +190,26 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     }
   };
 
-  // Direct presigned upload state
+  // Direct presigned upload state (hydrated from persisted session on reload)
+  const initialStageEvents = initialSession.stage_events ?? [];
+  const initialLifecycle = initialSession.lifecycle_status ?? "complete";
+  const initialUploadEvent = [...initialStageEvents]
+    .reverse()
+    .find((ev) => ev.stage === "uploaded" || ev.stage === "upload_url_issued");
+  const initialHasClip =
+    !initialSession.is_reference_case &&
+    Boolean(initialSession.has_uploaded_clip) &&
+    initialSession.telemetry.frames.length === 0 &&
+    !initialSession.assessment.red_flag_override;
+  const initialRawKey = initialSession.trace.storage.raw_key || "";
+  const initialJobId =
+    [...initialStageEvents].reverse().find((ev) => ev.nebius_job_id)?.nebius_job_id ?? null;
+  const initialErrorEvent =
+    initialLifecycle === "error"
+      ? [...initialStageEvents].reverse().find((ev) => ev.stage === "error")
+      : undefined;
+
+  const [retakeMode, setRetakeMode] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedMime, setSelectedMime] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -189,14 +220,37 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     rawKey: string;
     expiresAt: string;
     bucket: string;
-  } | null>(null);
+  } | null>(
+    initialHasClip && initialRawKey
+      ? {
+          name: initialRawKey.split("/").pop() || "input.mp4",
+          sizeBytes: initialUploadEvent?.size_bytes ?? 0,
+          rawKey: initialRawKey,
+          expiresAt: initialSession.trace.storage.expires_at,
+          bucket: initialSession.trace.storage.bucket,
+        }
+      : null,
+  );
 
   // Live SSE analysis state
-  const [analyzing, setAnalyzing] = useState(false);
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [analysisEvents, setAnalysisEvents] = useState<StageEventItem[]>([]);
-  const [analysisJobId, setAnalysisJobId] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(
+    ACTIVE_ANALYSIS_STATUSES.has(initialLifecycle),
+  );
+  const [analysisError, setAnalysisError] = useState<string | null>(
+    initialErrorEvent?.detail ?? null,
+  );
+  const [analysisEvents, setAnalysisEvents] = useState<StageEventItem[]>(
+    initialStageEvents.filter((ev) => !PRE_ANALYSIS_STAGES.has(ev.stage)),
+  );
+  const [analysisJobId, setAnalysisJobId] = useState<string | null>(initialJobId);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const seenEventKeysRef = useRef<Set<string>>(
+    new Set(
+      initialStageEvents
+        .filter((ev) => !PRE_ANALYSIS_STAGES.has(ev.stage))
+        .map((ev) => `|${ev.stage}|${ev.status}|${ev.ts ?? ""}`),
+    ),
+  );
 
   useEffect(() => {
     return () => {
@@ -278,57 +332,95 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     }
   };
 
+  const handleBeginRetake = () => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = null;
+    seenEventKeysRef.current.clear();
+    setRetakeMode(true);
+    setSelectedFile(null);
+    setSelectedMime(null);
+    setUploadedClip(null);
+    setUploadError(null);
+    setAnalysisError(null);
+    setAnalysisEvents([]);
+    setAnalysisJobId(null);
+    setAnalyzing(false);
+  };
+
+  const connectToAnalysisStream = useCallback((sessionId: string) => {
+    eventSourceRef.current?.close();
+    const es = new EventSource(getSessionEventsUrl(sessionId));
+    eventSourceRef.current = es;
+
+    es.addEventListener("stage", async (evt: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(evt.data) as StageEventItem;
+        if (PRE_ANALYSIS_STAGES.has(parsed.stage)) return;
+        const eventKey = `${evt.lastEventId ?? ""}|${parsed.stage}|${parsed.status}|${parsed.ts ?? ""}`;
+        const fallbackKey = `|${parsed.stage}|${parsed.status}|${parsed.ts ?? ""}`;
+        if (parsed.nebius_job_id) {
+          setAnalysisJobId(parsed.nebius_job_id);
+        }
+        if (
+          !seenEventKeysRef.current.has(eventKey) &&
+          !seenEventKeysRef.current.has(fallbackKey)
+        ) {
+          seenEventKeysRef.current.add(eventKey);
+          seenEventKeysRef.current.add(fallbackKey);
+          setAnalysisEvents((prev) => [...prev, parsed]);
+        }
+
+        if (parsed.stage === "complete") {
+          es.close();
+          eventSourceRef.current = null;
+          const fetched = await fetchSessionDetail(sessionId);
+          if (fetched.session) {
+            setSession(fetched.session);
+            setTraceState(fetched.session.trace);
+            const nextTime =
+              fetched.session.telemetry.metrics.rep_peaks_sec[1] ??
+              fetched.session.telemetry.metrics.rep_peaks_sec[0] ??
+              fetched.session.telemetry.flagged_events[0]?.timestamp_sec ??
+              0;
+            currentTimeRef.current = nextTime;
+            setCurrentTime(nextTime);
+          }
+          setRetakeMode(false);
+          setAnalyzing(false);
+        } else if (parsed.stage === "error") {
+          es.close();
+          eventSourceRef.current = null;
+          setAnalysisError(parsed.detail || "Pose analysis failed.");
+          setAnalyzing(false);
+        }
+      } catch {
+        // Ignore malformed keepalive frames.
+      }
+    });
+
+    es.onerror = () => {
+      // EventSource auto-reconnects on transient hiccups using Last-Event-ID.
+    };
+  }, []);
+
+  useEffect(() => {
+    if (ACTIVE_ANALYSIS_STATUSES.has(initialLifecycle)) {
+      connectToAnalysisStream(initialSession.id);
+    }
+  }, [connectToAnalysisStream, initialLifecycle, initialSession.id]);
+
   const handleStartAnalysis = async () => {
     if (analyzing) return;
     setAnalysisError(null);
     setAnalysisEvents([]);
     setAnalysisJobId(null);
+    seenEventKeysRef.current.clear();
     setAnalyzing(true);
     eventSourceRef.current?.close();
 
     try {
       await startSessionAnalysis(session.id);
-      const es = new EventSource(getSessionEventsUrl(session.id));
-      eventSourceRef.current = es;
-
-      es.addEventListener("stage", async (evt: MessageEvent) => {
-        try {
-          const parsed = JSON.parse(evt.data) as StageEventItem;
-          if (parsed.nebius_job_id) {
-            setAnalysisJobId(parsed.nebius_job_id);
-          }
-          setAnalysisEvents((prev) => [...prev, parsed]);
-
-          if (parsed.stage === "complete") {
-            es.close();
-            eventSourceRef.current = null;
-            const fetched = await fetchSessionDetail(session.id);
-            if (fetched.session) {
-              setSession(fetched.session);
-              setTraceState(fetched.session.trace);
-              const nextTime =
-                fetched.session.telemetry.metrics.rep_peaks_sec[1] ??
-                fetched.session.telemetry.metrics.rep_peaks_sec[0] ??
-                fetched.session.telemetry.flagged_events[0]?.timestamp_sec ??
-                0;
-              currentTimeRef.current = nextTime;
-              setCurrentTime(nextTime);
-            }
-            setAnalyzing(false);
-          } else if (parsed.stage === "error") {
-            es.close();
-            eventSourceRef.current = null;
-            setAnalysisError(parsed.detail || "Pose analysis failed.");
-            setAnalyzing(false);
-          }
-        } catch {
-          // Ignore malformed keepalive frames.
-        }
-      });
-
-      es.onerror = () => {
-        // EventSource auto-reconnects on transient hiccups using Last-Event-ID.
-      };
+      connectToAnalysisStream(session.id);
     } catch (err) {
       setAnalysisError(
         err instanceof Error ? err.message : "Unable to start 3D pose analysis.",
@@ -357,8 +449,15 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const duration = session.telemetry.duration_sec;
   const videoUrl = session.telemetry.video_url ?? null;
   const isStop = session.assessment.red_flag_override;
+  const lifecycle = session.lifecycle_status ?? "complete";
+  const isRetakeUploadState =
+    lifecycle === "upload_url_issued" ||
+    lifecycle === "uploaded" ||
+    ACTIVE_ANALYSIS_STATUSES.has(lifecycle);
   const isLowConfidence =
     !isStop &&
+    !retakeMode &&
+    !isRetakeUploadState &&
     !session.telemetry.quality.framing_ok &&
     frames.length === 0 &&
     session.telemetry.backend !== "awaiting_upload";
@@ -839,12 +938,23 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   {session.telemetry.quality.warnings[0] ??
                     "Mean keypoint confidence fell below 0.65. Retake in bright lighting with your full body visible rather than relying on noisy angles."}
                 </p>
-                <Link
-                  href="/"
-                  className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
-                >
-                  Start a new retake
-                </Link>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    data-testid="retake-same-session-btn"
+                    onClick={handleBeginRetake}
+                    className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
+                  >
+                    {t.studio.uploadRetakeClip}
+                  </button>
+                  <Link
+                    href="/"
+                    className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] border-[1.5px] bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
+                    style={{ borderColor: "var(--rule-strong)" }}
+                  >
+                    {t.studio.startFreshIntake}
+                  </Link>
+                </div>
               </div>
             ) : isAwaitingUpload ? (
               <div
@@ -881,7 +991,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       style={{ borderColor: "var(--rule-strong)" }}
                     >
                       <Upload className="h-4 w-4 text-[var(--status-active)]" strokeWidth={2} />
-                      <span>{t.studio.chooseClip}</span>
+                      <span>{uploadedClip ? t.studio.replaceClip : t.studio.chooseClip}</span>
                     </label>
                     {selectedFile && (
                       <span className="font-mono-tabular text-[0.82rem] text-[var(--ink-muted)]">
@@ -921,7 +1031,12 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       <dl className="font-mono-tabular mt-2 space-y-1 text-[0.78rem] text-[var(--ink-primary)]">
                         <div className="flex flex-wrap justify-between gap-2">
                           <dt className="text-[var(--ink-muted)]">file</dt>
-                          <dd>{uploadedClip.name} · {formatMb(uploadedClip.sizeBytes)}</dd>
+                          <dd>
+                            {uploadedClip.name}
+                            {uploadedClip.sizeBytes > 0
+                              ? ` · ${formatMb(uploadedClip.sizeBytes)}`
+                              : ""}
+                          </dd>
                         </div>
                         <div className="flex flex-wrap justify-between gap-2">
                           <dt className="text-[var(--ink-muted)]">raw_key</dt>
@@ -1346,31 +1461,39 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
               </div>
             ) : isLowConfidence ? (
               <div
-                data-testid="low-confidence-card"
-                role="alert"
-                className="rounded-[4px] border-[1.5px] p-8"
-                style={{
-                  borderColor: "var(--status-drift)",
-                  backgroundColor: "var(--status-drift-tint)",
-                  color: "var(--status-drift-ink)",
-                }}
+                data-testid="retake-checklist-card"
+                className="rounded-[4px] border bg-[var(--plate-bg)] p-6"
+                style={{ borderColor: "var(--rule-hairline)" }}
               >
-                <p className="font-mono-tabular inline-block rounded-[2px] border border-[var(--status-drift)] bg-[var(--plate-bg)] px-2.5 py-0.5 text-[0.75rem] font-semibold">
-                  RETAKE REQUIRED · CONF {session.telemetry.quality.mean_confidence.toFixed(2)}
-                </p>
-                <h2 className="font-display mt-4 text-[1.65rem] font-bold leading-tight text-[var(--ink-primary)]">
-                  Unable to measure joint angles reliably
+                <h2 className="font-display text-[1.25rem] font-bold text-[var(--ink-primary)]">
+                  {t.studio.retakeChecklistHeading}
                 </h2>
-                <p className="mt-2.5 max-w-[56ch] text-[0.95rem] leading-relaxed text-[var(--ink-primary)]">
-                  {session.telemetry.quality.warnings[0] ??
-                    "Mean keypoint confidence fell below 0.65. Retake in bright lighting with your full body visible rather than relying on noisy angles."}
-                </p>
-                <Link
-                  href="/"
-                  className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
+                <ul className="mt-3 list-disc space-y-2 pl-5 text-[0.9rem] leading-relaxed text-[var(--ink-primary)]">
+                  {t.studio.retakeChecklistItems.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <dl
+                  className="mt-5 border-t-[1.5px] text-[0.88rem]"
+                  style={{ borderColor: "var(--rule-strong)" }}
                 >
-                  Start a new retake
-                </Link>
+                  {[
+                    ["Protocol", session.protocol_name],
+                    ["Age band", session.intake.age_band],
+                    ["Pain score", `${session.intake.pain_score} / 10`],
+                    ["Language", session.intake.language.toUpperCase()],
+                    ["24h consent", session.intake.consent_24h_delete ? "Confirmed" : "Missing"],
+                  ].map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="flex items-center justify-between border-b py-2"
+                      style={{ borderColor: "var(--rule-hairline)" }}
+                    >
+                      <dt className="text-[var(--ink-muted)]">{k}</dt>
+                      <dd className="font-mono-tabular font-semibold text-[var(--ink-primary)]">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             ) : isAwaitingUpload ? (
               <div

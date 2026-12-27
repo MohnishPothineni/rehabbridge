@@ -116,6 +116,11 @@ export interface UiStrings {
     purgeNoticeProtected: string;
     purgeNoticeLive: string;
     purgeExternalNote: string;
+    uploadRetakeClip: string;
+    startFreshIntake: string;
+    retakeChecklistHeading: string;
+    retakeChecklistItems: [string, string, string];
+    replaceClip: string;
   };
 }
 
@@ -263,6 +268,15 @@ const EN: UiStrings = {
       "Uploaded clips auto-expire in 24 hours. Deleting removes RehabBridge's stored files and session record, not emails or calendar events already sent to external accounts.",
     purgeExternalNote:
       "Any emails, Notion pages, or calendar events you already exported remain in those external accounts.",
+    uploadRetakeClip: "Upload a retake clip",
+    startFreshIntake: "Start fresh intake",
+    retakeChecklistHeading: "Retake framing checklist",
+    retakeChecklistItems: [
+      "Face a bright light or window; avoid harsh backlighting behind you.",
+      "Stand 6–8 ft back so your full body (head to ankles) stays in frame.",
+      "Prop your phone steady at waist/chest height on a fixed surface.",
+    ],
+    replaceClip: "Choose a different clip",
   },
 };
 
@@ -410,6 +424,15 @@ const ES: UiStrings = {
       "Los clips expiran en 24 h. Eliminar borra los archivos y datos de RehabBridge, no correos ni eventos ya enviados a cuentas externas.",
     purgeExternalNote:
       "Los correos, páginas de Notion o eventos de calendario ya exportados permanecen en esas cuentas externas.",
+    uploadRetakeClip: "Subir un nuevo clip",
+    startFreshIntake: "Iniciar nueva evaluación",
+    retakeChecklistHeading: "Lista de encuadre para repetir",
+    retakeChecklistItems: [
+      "Mire hacia una luz brillante o ventana; evite el contraluz detrás de usted.",
+      "Ubíquese a 2–2,5 m para que todo el cuerpo (cabeza a tobillos) quede dentro.",
+      "Apoye el celular firme a la altura de la cintura/pecho en una superficie fija.",
+    ],
+    replaceClip: "Elegir otro clip",
   },
 };
 
@@ -557,6 +580,15 @@ const FR: UiStrings = {
       "Les clips expirent sous 24 h. La suppression efface les données de RehabBridge, pas les e-mails ni événements déjà envoyés ailleurs.",
     purgeExternalNote:
       "Les e-mails, pages Notion ou événements déjà exportés restent dans vos comptes externes.",
+    uploadRetakeClip: "Téléverser une nouvelle prise",
+    startFreshIntake: "Recommencer le bilan",
+    retakeChecklistHeading: "Liste de cadrage avant reprise",
+    retakeChecklistItems: [
+      "Placez-vous face à une lumière vive ou une fenêtre ; évitez le contre-jour.",
+      "Reculez à 2–2,5 m pour garder tout le corps (tête aux chevilles) dans le cadre.",
+      "Calez le téléphone à hauteur de taille/poitrine sur un support fixe.",
+    ],
+    replaceClip: "Choisir un autre clip",
   },
 };
 
@@ -704,6 +736,15 @@ const HI: UiStrings = {
       "वीडियो 24 घंटे में स्वतः हटते हैं। हटाने से RehabBridge का डेटा मिटता है, बाहरी ईमेल/कैलेंडर में पहले भेजी गई प्रतियाँ नहीं।",
     purgeExternalNote:
       "पहले से भेजे गए ईमेल, Notion पेज या कैलेंडर इवेंट उन बाहरी खातों में बने रहते हैं।",
+    uploadRetakeClip: "दोबारा वीडियो अपलोड करें",
+    startFreshIntake: "नई सुरक्षा जाँच शुरू करें",
+    retakeChecklistHeading: "दोबारा रिकॉर्डिंग की जाँच सूची",
+    retakeChecklistItems: [
+      "सामने तेज़ रोशनी या खिड़की रखें; पीछे से आने वाली रोशनी से बचें।",
+      "6–8 फ़ीट पीछे खड़े हों ताकि सिर से टखने तक पूरा शरीर दिखाई दे।",
+      "फ़ोन को कमर/छाती की ऊँचाई पर स्थिर जगह पर टिकाएँ।",
+    ],
+    replaceClip: "दूसरी क्लिप चुनें",
   },
 };
 
@@ -851,6 +892,15 @@ const AR: UiStrings = {
       "تنتهي صلاحية المقاطع خلال 24 ساعة. الحذف يزيل ملفات وسجل RehabBridge فقط، وليس الرسائل أو الأحداث المرسلة مسبقاً لحسابات خارجية.",
     purgeExternalNote:
       "أي رسائل أو صفحات Notion أو مواعيد تقويم تم تصديرها مسبقاً تبقى في تلك الحسابات الخارجية.",
+    uploadRetakeClip: "رفع مقطع إعادة التصوير",
+    startFreshIntake: "بدء فحص جديد",
+    retakeChecklistHeading: "قائمة فحص إطار إعادة التصوير",
+    retakeChecklistItems: [
+      "واجه إضاءة ساطعة أو نافذة وتجنّب الإضاءة الخلفية.",
+      "قف على بعد 6–8 أقدام ليظهر كامل الجسم من الرأس إلى الكاحلين.",
+      "ثبّت الهاتف بارتفاع الخصر/الصدر على سطح مستقر.",
+    ],
+    replaceClip: "اختيار مقطع آخر",
   },
 };
 
