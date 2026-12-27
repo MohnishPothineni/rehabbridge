@@ -45,7 +45,24 @@ class _FakeComposioSession:
         self.executed.append((tool_slug, arguments))
         if tool_slug == "NOTION_SEARCH_NOTION_PAGE":
             return SimpleNamespace(
-                data={"results": [{"id": "auto-page-123"}]},
+                data={
+                    "results": [
+                        {
+                            "id": "profile-skip-001",
+                            "url": "https://app.notion.com/p/Mohnish-profile",
+                            "properties": {
+                                "Person": {},
+                                "Membership Type": {},
+                                "Name": {},
+                            },
+                        },
+                        {
+                            "id": "auto-page-123",
+                            "url": "https://app.notion.com/p/RehabBridge-Recovery-Log-123",
+                            "properties": {"title": {}},
+                        },
+                    ]
+                },
                 error=None,
             )
         if tool_slug == "GMAIL_GET_PROFILE":

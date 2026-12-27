@@ -241,6 +241,11 @@ def _extract_external_url(result: Any) -> str | None:
     return None
 
 
+def _is_notion_person_profile(item: dict[str, Any]) -> bool:
+    props = item.get("properties")
+    return isinstance(props, dict) and {"Person", "Membership Type"}.issubset(props.keys())
+
+
 def _extract_available_tool_slugs(session: Any) -> list[str]:
     for attr in ("tool_slugs", "available_tools"):
         val = getattr(session, attr, None)
@@ -338,7 +343,7 @@ class ComposioV3Adapter:
                             if not isinstance(item, dict):
                                 continue
                             # Notion Person Profile pages cannot hold child content.
-                            if "app.notion.com/p/" in str(item.get("url") or ""):
+                            if _is_notion_person_profile(item):
                                 continue
                             first_id = item.get("id")
                             if isinstance(first_id, str) and first_id.strip():
