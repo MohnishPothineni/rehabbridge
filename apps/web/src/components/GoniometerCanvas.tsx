@@ -90,20 +90,25 @@ export function GoniometerCanvas({
   onVideoEnded,
 }: GoniometerCanvasProps) {
   const isShoulder = protocolId === "shoulder_abduction";
+  const isBalance = protocolId === "balance_hold";
   const lm = frame?.landmarks_2d ?? {};
   const conf = frame?.conf ?? 0.85;
   const strokeWidth = Math.max(1.5, Math.min(3.2, 1.1 + conf * 2.1));
 
-  const primaryLeft = isShoulder
-    ? frame?.angles_deg.left_shoulder ?? 0
-    : frame?.angles_deg.left_knee ?? 0;
-  const primaryRight = isShoulder
-    ? frame?.angles_deg.right_shoulder ?? 0
-    : frame?.angles_deg.right_knee ?? 0;
+  const primaryLeft = isBalance
+    ? frame?.angles_deg.pelvic_drop ?? 0
+    : isShoulder
+      ? frame?.angles_deg.left_shoulder ?? 0
+      : frame?.angles_deg.left_knee ?? 0;
+  const primaryRight = isBalance
+    ? 0
+    : isShoulder
+      ? frame?.angles_deg.right_shoulder ?? 0
+      : frame?.angles_deg.right_knee ?? 0;
 
-  const activeSideAngle = isShoulder ? primaryLeft : primaryRight;
-  const delta = Math.abs(primaryLeft - primaryRight);
-  const isDrift = delta > (isShoulder ? 12 : 10);
+  const activeSideAngle = isBalance ? primaryLeft : isShoulder ? primaryLeft : primaryRight;
+  const delta = isBalance ? primaryLeft : Math.abs(primaryLeft - primaryRight);
+  const isDrift = isBalance ? delta > 5 : delta > (isShoulder ? 12 : 10);
   const activeColor = isDrift ? "#B45309" : "#116149";
   const activeInk = isDrift ? "#92400E" : "#116149";
   const activeFill = isDrift ? "rgba(180, 83, 9, 0.14)" : "rgba(17, 97, 73, 0.14)";
@@ -124,7 +129,7 @@ export function GoniometerCanvas({
   const lWrist = pt(lm.left_wrist);
   const rWrist = pt(lm.right_wrist);
 
-  const jointVertex = isShoulder ? lSh : rKnee;
+  const jointVertex = isBalance ? midHip : isShoulder ? lSh : rKnee;
 
   // Derive protractor sweep directly from drawn limb vectors
   let activeStartDeg = 0;
@@ -133,7 +138,14 @@ export function GoniometerCanvas({
   let refEndDeg = 0;
   let calloutMidRad = 0;
 
-  if (isShoulder && lSh && lElbow && midHip && midSh) {
+  if (isBalance && lHip && rHip) {
+    const hipLine = degOf(lHip, rHip);
+    activeStartDeg = 0;
+    activeSweepDeg = Math.abs(hipLine) < 0.5 ? 2 : hipLine;
+    refStartDeg = -5;
+    refEndDeg = 5;
+    calloutMidRad = 0;
+  } else if (isShoulder && lSh && lElbow && midHip && midSh) {
     const downTorso = degOf(midSh, midHip);
     const armVec = degOf(lSh, lElbow);
     activeStartDeg = downTorso;
@@ -242,7 +254,9 @@ export function GoniometerCanvas({
             color: activeInk,
           }}
         >
-          Δ {delta.toFixed(1)}° {isDrift ? "DRIFT" : "ALIGNED"}
+          {isBalance
+            ? `Tilt ${delta.toFixed(1)}° ${isDrift ? "TILT" : "STEADY"}`
+            : `Δ ${delta.toFixed(1)}° ${isDrift ? "DRIFT" : "ALIGNED"}`}
         </span>
       </div>
 
@@ -292,7 +306,31 @@ export function GoniometerCanvas({
 
           {showRefBand && (
             <g data-testid="goniometer-ref-band">
-              {!isShoulder && verticalRefTop !== null && rHip && rAnkle && (
+              {isBalance && lHip && rHip && midHip && (
+                <>
+                  <line
+                    x1={lHip[0] - 28}
+                    y1={lHip[1]}
+                    x2={rHip[0] + 28}
+                    y2={lHip[1]}
+                    stroke="#116149"
+                    strokeWidth="2"
+                    strokeDasharray="5 4"
+                    opacity="0.78"
+                  />
+                  <line
+                    x1={midHip[0]}
+                    y1={midHip[1]}
+                    x2={midHip[0]}
+                    y2={288}
+                    stroke="#1E5099"
+                    strokeWidth="1.25"
+                    strokeDasharray="4 4"
+                    opacity="0.72"
+                  />
+                </>
+              )}
+              {!isBalance && !isShoulder && verticalRefTop !== null && rHip && rAnkle && (
                 <line
                   x1={verticalRefTop}
                   y1={rHip[1]}
@@ -304,7 +342,7 @@ export function GoniometerCanvas({
                   opacity="0.7"
                 />
               )}
-              {jointVertex && (
+              {!isBalance && jointVertex && (
                 <path
                   d={arcLinePath(jointVertex[0], jointVertex[1], 66, refStartDeg, refEndDeg)}
                   fill="none"

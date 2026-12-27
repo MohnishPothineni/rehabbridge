@@ -58,9 +58,15 @@ from storage import (
 def create_app(
     db_path: str | Path | None = None,
     adapters: ExternalAdapters | None = None,
+    gpu_rate_limit_per_hour: int | None = None,
 ) -> FastAPI:
     store = SessionStore(db_path=db_path)
     ports = adapters or ExternalAdapters.default()
+    rate_limit = (
+        gpu_rate_limit_per_hour
+        if gpu_rate_limit_per_hour is not None
+        else int(os.environ.get("GPU_JOBS_PER_IP_PER_HOUR", "5"))
+    )
 
     api = FastAPI(
         title="RehabBridge API",
@@ -534,6 +540,25 @@ def create_app(
             raise HTTPException(
                 status_code=409,
                 detail="Analysis blocked: session halted by deterministic red-flag safety gate.",
+            )
+
+        forwarded = request.headers.get("x-forwarded-for", "").strip()
+        client_ip = (
+            forwarded.split(",", 1)[0].strip()
+            if forwarded
+            else (request.client.host if request.client else "unknown")
+        )
+        allowed, retry_after = store.check_and_record_gpu_job(
+            client_ip=client_ip, limit=rate_limit, window_sec=3600
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=429,
+                detail=(
+                    f"Rate limit exceeded: max {rate_limit} live GPU analysis jobs per hour "
+                    f"per IP. Retry in {retry_after} seconds or inspect the instant reference cases."
+                ),
+                headers={"Retry-After": str(retry_after)},
             )
 
         store.append_stage_event(

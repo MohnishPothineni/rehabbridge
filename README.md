@@ -3,21 +3,27 @@
 Free, open-source (**Apache-2.0**) smartphone physical rehabilitation and fall-prevention screening platform built for the [Nebius AI Builder Hackathon](https://nebiusaibuilderhackathon.devpost.com/).
 
 - **No account wall, no wearables, no subscription.**
-- **Safety first:** deterministic red-flag gate suppresses exercise drills before any model prompt.
-- **Privacy by default:** 24-hour auto-expiry on Nebius Object Storage, one-click purge, and skeleton-only clinician exports.
-- **Honest measurement:** reports ±4° optical uncertainty bands and refuses angles when pose confidence drops below 0.65.
+- **Four clinical screening protocols:** Knee Flexion & Mini-Squat, Overhead Shoulder Abduction, 5x Sit-to-Stand Fall-Risk Screen, and Single-Leg / Tandem Balance.
+- **Safety first:** deterministic code-level red-flag gate suppresses exercise drills and video uploads before any GPU or LLM call.
+- **Privacy by default:** 24-hour auto-expiry on Nebius Object Storage (`sessions/` prefix; protected `cases/` prefix untouched), one-click purge (`DELETE /api/sessions/{id}`), and skeleton-only clinician exports.
+- **Honest measurement:** reports `±4°` optical uncertainty bands and refuses angles when mean pose confidence drops below `0.65`.
+- **Direct sponsor stack:** Nebius AI Cloud Serverless GPU Jobs (`gpu-l40s-intel` preemptible, ~$0.74/hr), Nebius Object Storage (`https://storage.<region>.nebius.cloud`), direct Nebius Token Factory (`https://api.tokenfactory.nebius.com/v1/` — `nvidia/nemotron-3.5-super-vl-120b-a12b` + `nvidia/Nemotron-3.5-Lightning`, zero third-party routers), 2-stage domain-locked Tavily retrieval, and dual-mode Composio v3/v3.1 (`AsyncComposio`) care actions.
 
 > Screening and educational aid only — not a medical diagnosis.
 
-## Architecture
+## Repository Layout
 
-- `apps/web/` — Next.js (App Router, TypeScript, Tailwind CSS) frontend using the **Transit Triage Board** visual system (`Barlow`, `Atkinson Hyperlegible`, `Overpass Mono`).
-- `apps/api/` — Python FastAPI orchestrator serving reference cases, deterministic safety gating, SSE progress, Tavily domain-locked clinical retrieval, direct Nebius Token Factory inference (`nvidia/nemotron-3.5-super-vl-120b-a12b` + `nvidia/Nemotron-3.5-Lightning`), and dual-mode Composio v3/v3.1 care actions.
-- `workers/pose-gpu/` — Containerized GPU pose-estimation worker (Ticket 05, built via GitHub Actions → GHCR for Nebius Serverless L40S jobs).
-- `ARCHITECTURE.md` — Full system specification and self-grill.
-- `wiki/` — Verified hackathon rules and sponsor API knowledge base (grounded in `raw/`).
+- `apps/web/` — Next.js (App Router, TypeScript, Tailwind CSS) frontend using the **Transit Triage Board** visual system (`Barlow`, `Atkinson Hyperlegible`, `Overpass Mono`) + Playwright E2E suite.
+- `apps/api/` — Python FastAPI orchestrator serving reference cases, deterministic safety gating, presigned S3 upload/purge, `5/hr` IP rate limiting, DB-backed SSE replay, direct Nebius Token Factory routing, Tavily retrieval, and Composio v3 care actions.
+- `workers/pose-gpu/` — Containerized CUDA + PyTorch + `RTMPose3D` + `scipy` + `ffmpeg` worker built via [`.github/workflows/build-pose-worker.yml`](.github/workflows/build-pose-worker.yml) → `ghcr.io/mohnishpothineni/rehabbridge-pose-gpu`.
+- `docs/demo-script.md` — Fact-checked 3-minute Devpost demo video script.
+- `ARCHITECTURE.md` — Full architecture spec, clinical math, and self-grill.
+- `DESIGN.md` — Visual design system tokens and accessibility rules.
+- `wiki/index.md` — Verified hackathon rules and sponsor API knowledge base (grounded in `raw/`).
 
-## Run Locally
+## Run Locally (Zero Cloud Cost Fallback)
+
+Without live cloud keys set, `apps/api` automatically uses `LocalDiskStorageAdapter`, `LocalComputeAdapter` (`local_cpu`), `LocalTokenFactoryAdapter`, `LocalClinicalTavilyAdapter`, and `LocalDemoComposioAdapter`.
 
 ### 1. API (`apps/api`)
 
@@ -28,7 +34,7 @@ uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 .venv/Scripts/python.exe -m uvicorn main:app --reload --port 8000
 ```
 
-Run tests:
+Run unit + HTTP/SSE seam tests:
 
 ```bash
 .venv/Scripts/python.exe -m pytest -v
@@ -44,11 +50,19 @@ npm run dev
 
 Open `http://localhost:3000`. Set `NEXT_PUBLIC_API_URL` if the API runs on a different origin (defaults to `http://localhost:8000`).
 
-### 3. Nebius Object Storage Setup (24h TTL & CORS)
+Run Playwright unit + E2E suite (with API + Web running):
 
-Without Nebius credentials set, `apps/api` automatically falls back to `LocalDiskStorageAdapter` under `apps/api/.local_storage/` (gitignored) so local dev and E2E tests work at zero cloud cost.
+```bash
+cd apps/web
+npm run build
+npm run test:e2e
+```
 
-For live Nebius Object Storage (`https://storage.<region>.nebius.cloud` with `NAKI...` static keys), copy [`.env.example`](.env.example) and run:
+## Live Sponsor Integrations
+
+Copy [`.env.example`](.env.example) and populate the keys you want live:
+
+### Nebius Object Storage (24h TTL & CORS)
 
 ```bash
 cd apps/api
@@ -65,22 +79,30 @@ cd apps/api
   --origin https://your-app.vercel.app
 ```
 
-### 4. Nebius Token Factory & Tavily Grounding
-
-Without `NEBIUS_API_KEY` or `TAVILY_API_KEY`, `apps/api` automatically falls back to deterministic local grounding (`LocalTokenFactoryAdapter` + `LocalClinicalTavilyAdapter`) so tests and demos stay zero-cost.
-
-When live keys are set in your environment, Token Factory connects directly to `https://api.tokenfactory.nebius.com/v1/` (zero third-party routers). Verify active model slugs via:
+### Nebius Token Factory (Direct Endpoint)
 
 ```bash
 cd apps/api
 .venv/Scripts/python.exe token_factory.py --list-models
 ```
 
-### 5. Composio v3/v3.1 Dual-Mode Care Actions
+### Freeze Reference Cases (`sample-cases/` + Protected `cases/` Prefix)
 
-Uses the modern `composio` SDK (`AsyncComposio` session workflow — never `composio-core`). Without `COMPOSIO_API_KEY`, `apps/api` falls back to `LocalDemoComposioAdapter` with `calendar_id="primary"` and `skeleton_only=True` Gmail privacy defaults.
+```bash
+cd apps/api
+.venv/Scripts/python.exe scripts/freeze_reference_cases.py --dry-run
+# Add --upload-s3 with NEBIUS_S3_* keys set to upload under non-expiring cases/ prefix
+```
 
-Set `COMPOSIO_API_KEY`, `COMPOSIO_DEMO_USER_ID`, `COMPOSIO_DEMO_RECIPIENT_EMAIL`, and `COMPOSIO_NOTION_PARENT_PAGE_ID` for live Calendar, Notion, and Gmail execution.
+### Composio v3/v3.1 Dual-Mode Care Actions
+
+Uses `composio` (`AsyncComposio` — never legacy `composio-core`). Set `COMPOSIO_API_KEY`, `COMPOSIO_DEMO_USER_ID`, `COMPOSIO_DEMO_RECIPIENT_EMAIL`, and `COMPOSIO_NOTION_PARENT_PAGE_ID` for live Google Calendar (`calendar_id="primary"`), Notion, and Gmail execution.
+
+## Production Deployment (Live Through 2027-04-09)
+
+1. **Frontend (`apps/web`):** Deploy to Vercel using [`apps/web/vercel.json`](apps/web/vercel.json) with `NEXT_PUBLIC_API_URL` pointing to your API host.
+2. **API Orchestrator (`apps/api`):** Build [`apps/api/Dockerfile`](apps/api/Dockerfile) from the repo root (`docker build -f apps/api/Dockerfile .`) and deploy on an always-on CPU host (Render / Railway / Fly.io / Nebius CPU VM) with `COMPUTE_BACKEND=nebius_serverless`, `GPU_JOBS_PER_IP_PER_HOUR=5`, and `CORS_ORIGINS` including your Vercel URL.
+3. **Heavy GPU Compute (`workers/pose-gpu`):** Automatically built to `ghcr.io/mohnishpothineni/rehabbridge-pose-gpu:latest` by GitHub Actions; zero idle GPU cost.
 
 ## License
 

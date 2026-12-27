@@ -51,10 +51,10 @@ const PROTOCOLS = [
     name: "5x Sit-to-Stand Fall-Risk Screen",
     setup: "Side view · chair visible ·",
     duration: "20–30s",
-    status: "PLANNED",
-    tone: "muted" as const,
+    status: "READY",
+    tone: "safe" as const,
     href: "#intake",
-    action: "Safety check",
+    action: "Start screen",
   },
   {
     code: "04",
@@ -62,10 +62,10 @@ const PROTOCOLS = [
     name: "Single-Leg / Tandem Balance",
     setup: "Front full-body · near wall ·",
     duration: "20–30s",
-    status: "PLANNED",
-    tone: "muted" as const,
+    status: "READY",
+    tone: "safe" as const,
     href: "#intake",
-    action: "Safety check",
+    action: "Start screen",
   },
 ];
 
@@ -217,6 +217,11 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                     <div className="col-span-4 flex justify-end">
                       <Link
                         href={proto.href}
+                        onClick={() => {
+                          if (proto.href === "#intake") {
+                            setProtocolId(proto.id as ProtocolId);
+                          }
+                        }}
                         className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap px-2 text-[0.88rem] font-bold text-[var(--status-active)] no-underline hover:underline"
                       >
                         <span>{proto.action}</span>

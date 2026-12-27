@@ -119,6 +119,40 @@ def _curated_rehab_citations(protocol_id: ProtocolId) -> tuple[list[ClinicalCita
                 extracted_snippet="Work within a comfortable range without leaning your torso to gain height.",
             ),
         ]
+    elif protocol_id == "sit_to_stand_5x":
+        citations = [
+            ClinicalCitation(
+                id="NIH_1",
+                title="Strength and Chair-Rise Guidance for Older Adults (NIA/NIH)",
+                domain="nih.gov",
+                url="https://www.nia.nih.gov/health/exercise-and-physical-activity/four-types-exercise-can-improve-your-health-and-physical",
+                extracted_snippet="Build lower-body strength gradually with slow, controlled chair rises on a sturdy, non-rolling seat.",
+            ),
+            ClinicalCitation(
+                id="NHS_1",
+                title="Strength and balance exercises to reduce falls (NHS)",
+                domain="nhs.uk",
+                url="https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-older-adults/",
+                extracted_snippet="Stand up slowly without rushing, keep feet hip-width apart, and stop if dizziness or sharp pain appears.",
+            ),
+        ]
+    elif protocol_id == "balance_hold":
+        citations = [
+            ClinicalCitation(
+                id="NIH_1",
+                title="Balance Exercises for Fall Prevention (NIA/NIH)",
+                domain="nih.gov",
+                url="https://www.nia.nih.gov/health/exercise-and-physical-activity/four-types-exercise-can-improve-your-health-and-physical",
+                extracted_snippet="Practice single-leg or tandem stands next to a sturdy counter or wall so steady fingertip support is available.",
+            ),
+            ClinicalCitation(
+                id="WHO_1",
+                title="Falls Fact Sheet & Prevention Guidance (WHO)",
+                domain="who.int",
+                url="https://www.who.int/news-room/fact-sheets/detail/falls",
+                extracted_snippet="Remove loose rugs and slippery flooring hazards and pair balance training with supportive footwear.",
+            ),
+        ]
     else:
         citations = [
             ClinicalCitation(

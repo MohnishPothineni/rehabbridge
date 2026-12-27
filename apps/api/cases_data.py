@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from schemas import (
     ClinicalAssessment,
     ClinicalCitation,
@@ -624,10 +625,23 @@ CASE_C = SessionDetail(
     ),
 )
 
+_SAMPLE_CASES_DIR = Path(__file__).resolve().parents[2] / "sample-cases"
+
+
+def _load_frozen_or_default(default_case: SessionDetail) -> SessionDetail:
+    frozen_path = _SAMPLE_CASES_DIR / f"{default_case.id}.json"
+    if frozen_path.is_file():
+        try:
+            return SessionDetail.model_validate_json(frozen_path.read_text(encoding="utf-8"))
+        except Exception:
+            return default_case
+    return default_case
+
+
 REFERENCE_CASES: dict[str, SessionDetail] = {
-    CASE_A.id: CASE_A,
-    CASE_B.id: CASE_B,
-    CASE_C.id: CASE_C,
+    CASE_A.id: _load_frozen_or_default(CASE_A),
+    CASE_B.id: _load_frozen_or_default(CASE_B),
+    CASE_C.id: _load_frozen_or_default(CASE_C),
 }
 
 

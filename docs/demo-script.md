@@ -1,0 +1,22 @@
+# RehabBridge — 3-Minute Devpost Demo Video Script
+
+> Fact-checked against [`wiki/index.md`](../wiki/index.md) and [`raw/`](../raw/).
+> Submission deadline: **2027-03-11 (12:00 PM PT)** · Judging window: **2027-03-12 to 2027-04-09** · Winners announced around **2027-04-27**.
+> Open-source license: **Apache-2.0** ([`LICENSE`](../LICENSE)).
+
+| Time | On Screen | Narration (Key Verified Facts) |
+| :--- | :--- | :--- |
+| **0:00 – 0:25** | Open `/` (**Transit Triage Board**). Show all 4 clinical protocols (`01` Knee Mini-Squat, `02` Overhead Shoulder, `03` 5x Sit-to-Stand, `04` Single-Leg / Tandem Balance). Briefly scrub the live calibration goniometer. | "Physical rehabilitation shouldn't cost $150–$300 a visit or depend on ZIP code. **RehabBridge** is a free, Apache-2.0 open-source web app that screens joint motion and home fall risks from one short smartphone video — no account, no wearables." |
+| **0:25 – 0:55** | Scroll to the **15-second safety check**, trigger a red flag briefly (`8/10 pain` + acute pop) to show the deterministic crimson stop gate, then open **Case C**. | "Safety is enforced in code before any GPU or LLM call. Acute red flags suppress all exercise drills, block video uploads, and leave only clinician-referral actions backed by public-health guidance." |
+| **0:55 – 1:35** | Complete a safe intake on `/`, upload a 15–30s MP4/MOV clip (`<= 30 MB`). Show live SSE stages (`PROVISIONING` → `STARTING` → `RUNNING` → `tavily_retrieval` → `nemotron_reasoning`) and the Examination Studio `<video>` + SVG Digital Goniometer overlay. Scrub chart, toggle `Goniometer` / `Landmarks` / `Ref Band`, click a flagged moment. | "Uploads go directly to **Nebius Object Storage** (`https://storage.<region>.nebius.cloud`) under a 24-hour auto-expiry lifecycle policy on `sessions/`, and launch a finite **Nebius AI Cloud Serverless GPU Job** (preemptible NVIDIA L40S, ~$0.74/hr — roughly 1–2 cents per clip, zero idle GPU burn). If keypoint confidence drops below `0.65`, RehabBridge refuses to fabricate angles." |
+| **1:35 – 2:05** | Switch language (`ES` / `AR` RTL) and toggle `A+ Text`. Open the **Evidence** tab showing timestamped observations, inline citations, and clickable public-health links. | "Inference goes directly to **Nebius Token Factory** (`https://api.tokenfactory.nebius.com/v1/`) with zero third-party routers: `nvidia/Nemotron-3.5-Lightning` handles query generation and `EN`/`ES`/`FR`/`HI`/`AR` translation, while `nvidia/nemotron-3.5-super-vl-120b-a12b` reviews up to 10 keyframes alongside 3D telemetry and **Tavily** `restrict`-mode extracts from NIH, NCBI/PubMed, MedlinePlus, WHO, APTA/ChoosePT, AAOS OrthoInfo, and NHS." |
+| **2:05 – 2:38** | Open the **Care Plan** tab. Keep **Skeleton-only clinician email** checked. Click **Run all 3 care actions** in **Demo Workspace** (show Calendar `primary`, Notion, and Gmail receipts). Switch briefly to **My OAuth** to show user-scoped linking. | "Through the modern **Composio v3/v3.1** Python SDK (`AsyncComposio`), patients and judges can run 1-click Demo Workspace actions or link their own OAuth accounts — scheduling `calendar_id="primary"` reminders, logging ROM recovery in Notion, and emailing skeleton-only reports that exclude raw home backgrounds." |
+| **2:38 – 3:00** | Open the collapsible **`[ Pipeline Trace ]`** drawer showing real storage key/TTL, GPU job ID/timing/cost, direct Token Factory models/tokens/latency, Tavily domains/hits/pages, and Composio receipts. Show `Delete My Video & Data Now`. Fade to GitHub repo (Apache-2.0). | "Every claim is inspectable in `[ Pipeline Trace ]`, per-IP rate limiting caps live GPU jobs at 5/hour to stay live through April 9, 2027, and one click purges session data immediately. RehabBridge: free, open-source screening for everyone." |
+
+## Pre-Recording Verification Checklist
+
+- [ ] Root `LICENSE` contains Apache-2.0 text.
+- [ ] `apps/api/token_factory.py --list-models` confirms exact live Nemotron slugs before recording with live keys.
+- [ ] Reference Cases A, B, and C frozen into `sample-cases/` and uploaded under protected S3 prefix `cases/` (outside 24h `sessions/` TTL).
+- [ ] Clean incognito pass on hosted Vercel URL + always-on CPU API URL covering happy path, red-flag stop, delete purge, and 1-click Demo Workspace.
+- [ ] Devpost form designates **NVIDIA**, **Tavily**, and **Composio** partner tools plus feedback responses.

@@ -15,7 +15,7 @@ WORKER_DIR = Path(__file__).resolve().parent
 if str(WORKER_DIR) not in sys.path:
     sys.path.insert(0, str(WORKER_DIR))
 
-from kinematics import analyze_knee_mini_squat
+from kinematics import analyze_protocol
 from media import extract_keyframes, render_skeleton_mp4, transcode_playback_mp4
 from pose_extractor import extract_3d_pose_frames
 
@@ -79,8 +79,9 @@ def execute_worker(
         sample_fps=sample_fps,
     )
 
-    report("gpu_running", "kinematics", "Computing 3D flexion, valgus drift, and rep peaks")
-    telemetry = analyze_knee_mini_squat(
+    report("gpu_running", "kinematics", f"Computing 3D kinematics ({protocol_id})")
+    telemetry = analyze_protocol(
+        protocol_id=protocol_id,
         session_id=session_id,
         raw_frames=raw_frames,
         fps=sample_fps,

@@ -30,7 +30,8 @@ export function AngleTraceChart({
   onSeek,
 }: AngleTraceChartProps) {
   const isShoulder = protocolId === "shoulder_abduction";
-  const maxY = isShoulder ? 185 : 130;
+  const isBalance = protocolId === "balance_hold";
+  const maxY = isBalance ? 25 : isShoulder ? 185 : 130;
   const plotW = W - PAD_L - PAD_R;
   const plotH = H - PAD_T - PAD_B;
   const dur = Math.max(durationSec, 1);
@@ -38,8 +39,8 @@ export function AngleTraceChart({
   const xOf = (t: number) => PAD_L + (Math.max(0, Math.min(dur, t)) / dur) * plotW;
   const yOf = (deg: number) => PAD_T + plotH - (Math.max(0, Math.min(maxY, deg)) / maxY) * plotH;
 
-  const leftKey = isShoulder ? "left_shoulder" : "left_knee";
-  const rightKey = isShoulder ? "right_shoulder" : "right_knee";
+  const leftKey = isBalance ? "pelvic_drop" : isShoulder ? "left_shoulder" : "left_knee";
+  const rightKey = isBalance ? "lateral_sway" : isShoulder ? "right_shoulder" : "right_knee";
 
   const leftPath = frames
     .map((f, i) => `${i === 0 ? "M" : "L"} ${xOf(f.t).toFixed(1)} ${yOf(f.angles_deg[leftKey] ?? 0).toFixed(1)}`)
@@ -83,7 +84,7 @@ export function AngleTraceChart({
   const yBandTop = yOf(metrics.target_band_max_deg);
   const yBandBot = yOf(metrics.target_band_min_deg);
 
-  const ticksY = isShoulder ? [0, 60, 120, 180] : [0, 40, 80, 120];
+  const ticksY = isBalance ? [0, 5, 15, 25] : isShoulder ? [0, 60, 120, 180] : [0, 40, 80, 120];
   const cursorX = xOf(currentTime);
 
   return (
@@ -95,11 +96,11 @@ export function AngleTraceChart({
         <div className="flex items-center gap-4 text-[var(--ink-muted)]">
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-[2px] w-4 bg-[var(--status-active)]" />
-            Left
+            {isBalance ? "Pelvic tilt (°)" : "Left"}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-[2px] w-4 bg-[var(--status-drift)]" />
-            Right
+            {isBalance ? "Lateral sway (%)" : "Right"}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-3 bg-[var(--status-safe-tint)] border border-[var(--status-safe)]" />

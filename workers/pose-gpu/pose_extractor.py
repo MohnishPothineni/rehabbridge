@@ -87,8 +87,8 @@ def _extract_with_rtmpose3d(
             p2 = np.asarray(kpts_2d[0], dtype=float)
             sc = np.asarray(scores[0], dtype=float)
 
-            # Standard COCO body joint indices: 5=LSh, 6=RSh, 11=LHip, 12=RHip, 13=LKnee, 14=RKnee, 15=LAnkle, 16=RAnkle, 0=Nose
-            needed = [5, 6, 11, 12, 13, 14, 15, 16]
+            # Standard COCO body joint indices: 5=LSh, 6=RSh, 7=LElb, 8=RElb, 9=LWr, 10=RWr, 11=LHip, 12=RHip, 13=LKnee, 14=RKnee, 15=LAnkle, 16=RAnkle, 0=Nose
+            needed = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
             mean_conf = float(np.mean(sc[needed])) if len(sc) > 16 else float(np.mean(sc))
 
             def norm2(idx: int) -> list[float]:
@@ -114,6 +114,10 @@ def _extract_with_rtmpose3d(
                     "landmarks_3d": {
                         "left_shoulder": l_sh3,
                         "right_shoulder": r_sh3,
+                        "left_elbow": pt3(7),
+                        "right_elbow": pt3(8),
+                        "left_wrist": pt3(9),
+                        "right_wrist": pt3(10),
                         "mid_shoulder": mid_sh3,
                         "mid_hip": mid_hip3,
                         "left_hip": l_hip3,
@@ -127,6 +131,10 @@ def _extract_with_rtmpose3d(
                         "head": norm2(0),
                         "left_shoulder": l_sh2,
                         "right_shoulder": r_sh2,
+                        "left_elbow": norm2(7),
+                        "right_elbow": norm2(8),
+                        "left_wrist": norm2(9),
+                        "right_wrist": norm2(10),
                         "mid_shoulder": mid_sh2,
                         "mid_hip": mid_hip2,
                         "left_hip": l_hip2,
@@ -147,6 +155,7 @@ def _extract_with_rtmpose3d(
 
 def _cpu_fallback_frames(
     video_path: Path,
+    protocol_id: str,
     sample_fps: int,
 ) -> tuple[list[dict[str, Any]], float]:
     """Build deterministic kinematics coordinates sized to the uploaded video duration."""
@@ -159,15 +168,129 @@ def _cpu_fallback_frames(
     mean_brightness = float(np.mean(brightness_vals)) if brightness_vals else 0.0
     is_too_dark = mean_brightness < 12.0
 
-    # Spread 3 slow rep peaks across longer clips, or 1 peak across short <=6s clips
-    if duration_sec >= 9.0:
+    if protocol_id == "shoulder_abduction":
+        centers = [duration_sec * 0.22, duration_sec * 0.52, duration_sec * 0.80] if duration_sec >= 9.0 else [duration_sec * 0.50]
+        sigma = max(0.6, duration_sec * (0.07 if duration_sec >= 9.0 else 0.18))
+        frames: list[dict[str, Any]] = []
+        for i in range(frame_count):
+            t = round(i / sample_fps, 3)
+            lift = max(math.exp(-((t - c) ** 2) / (2.0 * sigma * sigma)) for c in centers)
+            l_rad = math.radians(14.0 + lift * (124.5 - 14.0))
+            r_rad = math.radians(14.0 + lift * (166.0 - 14.0))
+            lean_rad = math.radians(1.5 + lift * 10.2)
+            lean_x = lift * 0.032
+            conf = round(0.42 if is_too_dark else (0.90 - 0.03 * lift), 2)
+
+            mid_hip3 = [0.0, 0.84, 0.0]
+            mid_sh3 = [0.48 * math.sin(lean_rad), 0.84 + 0.48 * math.cos(lean_rad), 0.0]
+            l_sh3 = [mid_sh3[0] - 0.18, mid_sh3[1], 0.0]
+            r_sh3 = [mid_sh3[0] + 0.18, mid_sh3[1], 0.0]
+            down = np.array([mid_hip3[0] - mid_sh3[0], mid_hip3[1] - mid_sh3[1], 0.0])
+            down = down / max(float(np.linalg.norm(down)), 1e-6)
+            l_el3 = [
+                l_sh3[0] + 0.28 * (down[0] * math.cos(l_rad) - math.sin(l_rad)),
+                l_sh3[1] + 0.28 * (down[1] * math.cos(l_rad)),
+                0.0,
+            ]
+            r_el3 = [
+                r_sh3[0] + 0.28 * (down[0] * math.cos(r_rad) + math.sin(r_rad)),
+                r_sh3[1] + 0.28 * (down[1] * math.cos(r_rad)),
+                0.0,
+            ]
+            l_wr3 = [l_el3[0] + 0.24 * (l_el3[0] - l_sh3[0]) / 0.28, l_el3[1] + 0.24 * (l_el3[1] - l_sh3[1]) / 0.28, 0.0]
+            r_wr3 = [r_el3[0] + 0.24 * (r_el3[0] - r_sh3[0]) / 0.28, r_el3[1] + 0.24 * (r_el3[1] - r_sh3[1]) / 0.28, 0.0]
+
+            l_sh2 = [round(0.39 + lean_x, 3), 0.34]
+            r_sh2 = [round(0.60 + lean_x, 3), 0.34]
+            l_el2 = [round(l_sh2[0] - math.sin(l_rad) * 0.15, 3), round(l_sh2[1] + math.cos(l_rad) * 0.20, 3)]
+            r_el2 = [round(r_sh2[0] + math.sin(r_rad) * 0.15, 3), round(r_sh2[1] + math.cos(r_rad) * 0.20, 3)]
+            l_wr2 = [round(l_sh2[0] - math.sin(l_rad) * 0.28, 3), round(l_sh2[1] + math.cos(l_rad) * 0.37, 3)]
+            r_wr2 = [round(r_sh2[0] + math.sin(r_rad) * 0.28, 3), round(r_sh2[1] + math.cos(r_rad) * 0.37, 3)]
+            frames.append(
+                {
+                    "t": t,
+                    "conf": conf,
+                    "landmarks_3d": {
+                        "left_shoulder": l_sh3, "right_shoulder": r_sh3,
+                        "left_elbow": l_el3, "right_elbow": r_el3,
+                        "left_wrist": l_wr3, "right_wrist": r_wr3,
+                        "mid_shoulder": mid_sh3, "mid_hip": mid_hip3,
+                        "left_hip": [-0.14, 0.84, 0.0], "right_hip": [0.14, 0.84, 0.0],
+                        "left_knee": [-0.14, 0.42, 0.0], "right_knee": [0.14, 0.42, 0.0],
+                        "left_ankle": [-0.14, 0.0, 0.0], "right_ankle": [0.14, 0.0, 0.0],
+                    },
+                    "landmarks_2d": {
+                        "head": [round(0.495 + lean_x * 1.1, 3), 0.22],
+                        "left_shoulder": l_sh2, "right_shoulder": r_sh2,
+                        "left_elbow": l_el2, "right_elbow": r_el2,
+                        "left_wrist": l_wr2, "right_wrist": r_wr2,
+                        "mid_shoulder": [round(0.495 + lean_x, 3), 0.34],
+                        "mid_hip": [0.495, 0.66],
+                        "left_hip": [0.42, 0.66], "right_hip": [0.57, 0.66],
+                        "left_knee": [0.42, 0.82], "right_knee": [0.57, 0.82],
+                        "left_ankle": [0.42, 0.94], "right_ankle": [0.57, 0.94],
+                    },
+                }
+            )
+        return frames, round(duration_sec, 2)
+
+    if protocol_id == "balance_hold":
+        frames = []
+        for i in range(frame_count):
+            t = round(i / sample_fps, 3)
+            sway_m = 0.018 * math.sin(t * 1.7)
+            drop_m = 0.022 * max(0.0, math.sin(t * 0.9))
+            conf = round(0.42 if is_too_dark else 0.87, 2)
+            l_hip3 = [-0.14 + sway_m, 0.84, 0.0]
+            r_hip3 = [0.14 + sway_m, 0.84 - drop_m, 0.0]
+            mid_hip3 = [sway_m, 0.84 - drop_m * 0.5, 0.0]
+            mid_sh3 = [sway_m * 0.8, 1.32, 0.0]
+            sway_2d = sway_m * 0.6
+            drop_2d = drop_m * 1.1
+            frames.append(
+                {
+                    "t": t,
+                    "conf": conf,
+                    "landmarks_3d": {
+                        "left_shoulder": [mid_sh3[0] - 0.18, 1.32, 0.0],
+                        "right_shoulder": [mid_sh3[0] + 0.18, 1.32, 0.0],
+                        "left_elbow": [mid_sh3[0] - 0.28, 1.08, 0.0],
+                        "right_elbow": [mid_sh3[0] + 0.28, 1.08, 0.0],
+                        "left_wrist": [mid_sh3[0] - 0.34, 0.88, 0.0],
+                        "right_wrist": [mid_sh3[0] + 0.34, 0.88, 0.0],
+                        "mid_shoulder": mid_sh3, "mid_hip": mid_hip3,
+                        "left_hip": l_hip3, "right_hip": r_hip3,
+                        "left_knee": [-0.14, 0.42, 0.0], "right_knee": [0.16, 0.48, 0.06],
+                        "left_ankle": [-0.14, 0.0, 0.0], "right_ankle": [0.16, 0.18, 0.10],
+                    },
+                    "landmarks_2d": {
+                        "head": [round(0.495 + sway_2d, 3), 0.12],
+                        "left_shoulder": [round(0.39 + sway_2d, 3), 0.22],
+                        "right_shoulder": [round(0.60 + sway_2d, 3), 0.22],
+                        "mid_shoulder": [round(0.495 + sway_2d, 3), 0.22],
+                        "mid_hip": [round(0.495 + sway_2d, 3), round(0.44 + drop_2d * 0.5, 3)],
+                        "left_hip": [round(0.41 + sway_2d, 3), 0.44],
+                        "right_hip": [round(0.58 + sway_2d, 3), round(0.44 + drop_2d, 3)],
+                        "left_knee": [0.41, 0.65], "right_knee": [0.60, 0.62],
+                        "left_ankle": [0.41, 0.86], "right_ankle": [0.60, 0.76],
+                    },
+                }
+            )
+        return frames, round(duration_sec, 2)
+
+    # knee_mini_squat and sit_to_stand_5x share physically consistent knee-flexion 3D geometry
+    if protocol_id == "sit_to_stand_5x":
+        rep_n = 5 if duration_sec >= 8.0 else 2
+        centers = [duration_sec * (k + 0.5) / rep_n for k in range(rep_n)]
+        sigma = max(0.35, duration_sec / (rep_n * 4.0))
+    elif duration_sec >= 9.0:
         centers = [duration_sec * 0.22, duration_sec * 0.52, duration_sec * 0.80]
         sigma = max(0.8, duration_sec * 0.07)
     else:
         centers = [duration_sec * 0.50]
         sigma = max(0.45, duration_sec * 0.18)
 
-    frames: list[dict[str, Any]] = []
+    frames = []
     for i in range(frame_count):
         t = round(i / sample_fps, 3)
         depth = 0.0
@@ -177,7 +300,6 @@ def _cpu_fallback_frames(
                 bump = min(1.0, bump * 1.03)
             depth = max(depth, bump)
 
-        # Build physically consistent 3D coordinates (Y-up, meters) for flexion + mild right drift
         thigh = 0.42
         shin = 0.42
         left_theta = math.radians(6.0 + depth * 92.0)
@@ -190,7 +312,7 @@ def _cpu_fallback_frames(
         l_knee_y = shin * math.cos(left_theta * 0.5)
         r_knee_z = shin * math.sin(right_theta * 0.5)
         r_knee_y = shin * math.cos(right_theta * 0.5)
-        valgus_m = depth * 0.036  # ~12.8% of 0.28m hip width inward on right knee
+        valgus_m = depth * 0.036
 
         l_knee = [-0.14, l_knee_y, l_knee_z]
         r_knee = [0.14 - valgus_m, r_knee_y, r_knee_z]
@@ -207,7 +329,6 @@ def _cpu_fallback_frames(
         torso_len = 0.48
         mid_sh = [0.0, mid_hip[1] + torso_len * math.cos(lean_rad), mid_hip[2] + torso_len * math.sin(lean_rad)]
 
-        # Normalized 2D overlay coordinates matching GoniometerCanvas SVG space
         hip_drop = depth * 0.16
         valgus_2d = depth * 0.045
         conf = round(0.42 if is_too_dark else (0.88 - 0.03 * depth), 2)
@@ -254,7 +375,6 @@ def extract_3d_pose_frames(
     sample_fps: int = 5,
 ) -> tuple[list[dict[str, Any]], str, float]:
     """Return (raw_frames, model_name, duration_sec) via RTMPose3D or local CPU fallback."""
-    _ = protocol_id
     if backend in ("nebius_serverless", "local_gpu"):
         try:
             import torch  # type: ignore[import-not-found]
@@ -270,5 +390,9 @@ def extract_3d_pose_frames(
         except ImportError:
             pass
 
-    frames, duration_sec = _cpu_fallback_frames(video_path=video_path, sample_fps=sample_fps)
+    frames, duration_sec = _cpu_fallback_frames(
+        video_path=video_path,
+        protocol_id=protocol_id,
+        sample_fps=sample_fps,
+    )
     return frames, "local_cpu_kinematics_fallback", duration_sec

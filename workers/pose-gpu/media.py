@@ -207,6 +207,10 @@ def render_skeleton_mp4(
 
             bone_pairs = [
                 ("left_shoulder", "right_shoulder", (16, 20, 24)),
+                ("left_shoulder", "left_elbow", (16, 20, 24)),
+                ("left_elbow", "left_wrist", (16, 20, 24)),
+                ("right_shoulder", "right_elbow", (16, 20, 24)),
+                ("right_elbow", "right_wrist", (16, 20, 24)),
                 ("mid_shoulder", "mid_hip", (16, 20, 24)),
                 ("left_hip", "right_hip", (16, 20, 24)),
                 ("left_hip", "left_knee", (16, 20, 24)),

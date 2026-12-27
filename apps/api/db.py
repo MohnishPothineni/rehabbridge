@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,18 @@ class SessionStore:
                     updated_at TEXT NOT NULL
                 )
                 """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS gpu_rate_limits (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    client_ip TEXT NOT NULL,
+                    created_epoch REAL NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_gpu_rate_limits_ip_time ON gpu_rate_limits (client_ip, created_epoch)"
             )
             conn.commit()
 
@@ -161,3 +174,31 @@ class SessionStore:
         with self._connect() as conn:
             row = conn.execute("SELECT COUNT(*) AS c FROM sessions").fetchone()
         return int(row["c"]) if row else 0
+
+    def check_and_record_gpu_job(
+        self,
+        client_ip: str,
+        limit: int = 5,
+        window_sec: int = 3600,
+        now_epoch: float | None = None,
+    ) -> tuple[bool, int]:
+        """Enforce per-IP sliding-window cap on live GPU analysis jobs."""
+        now = time.time() if now_epoch is None else now_epoch
+        cutoff = now - window_sec
+        with self._connect() as conn:
+            conn.execute("DELETE FROM gpu_rate_limits WHERE created_epoch < ?", (cutoff,))
+            rows = conn.execute(
+                "SELECT created_epoch FROM gpu_rate_limits WHERE client_ip = ? ORDER BY created_epoch ASC",
+                (client_ip,),
+            ).fetchall()
+            if len(rows) >= limit:
+                oldest = float(rows[0]["created_epoch"])
+                retry_after = max(1, int(window_sec - (now - oldest)))
+                conn.commit()
+                return False, retry_after
+            conn.execute(
+                "INSERT INTO gpu_rate_limits (client_ip, created_epoch) VALUES (?, ?)",
+                (client_ip, now),
+            )
+            conn.commit()
+        return True, 0

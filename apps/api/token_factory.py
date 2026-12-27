@@ -188,6 +188,36 @@ def build_degraded_fallback_assessment(
                 citation_id=second_cid,
             ),
         ]
+    elif intake.protocol_id == "sit_to_stand_5x":
+        drills = [
+            DrillRecommendation(
+                title="Supported Chair Sit-to-Stand (Higher Cushion)",
+                dosage="2 sets × 5 controlled reps, pause standing",
+                cue="Use a sturdy non-rolling chair and stop immediately if dizziness appears.",
+                citation_id=default_cid,
+            ),
+            DrillRecommendation(
+                title="Seated Knee Extension",
+                dosage="2 sets × 8 slow reps each leg, 2-second hold",
+                cue="Extend smoothly without locking aggressively or pushing past 3/10 discomfort.",
+                citation_id=second_cid,
+            ),
+        ]
+    elif intake.protocol_id == "balance_hold":
+        drills = [
+            DrillRecommendation(
+                title="Counter-Supported Tandem Stance",
+                dosage="2 × 20 seconds each foot forward",
+                cue="Keep fingertips lightly above a sturdy counter on a non-slip floor.",
+                citation_id=default_cid,
+            ),
+            DrillRecommendation(
+                title="Heel-to-Toe Slow Weight Shifts",
+                dosage="2 sets × 6 gentle shifts",
+                cue="Stop if vertigo, sharp ankle pain, or unsteadiness worsens.",
+                citation_id=second_cid,
+            ),
+        ]
     else:
         drills = [
             DrillRecommendation(
@@ -552,7 +582,12 @@ class LocalTokenFactoryAdapter:
         intake: RedFlagIntake,
         telemetry: PoseTelemetry,
     ) -> QueryResult:
-        topic = "shoulder abduction" if intake.protocol_id == "shoulder_abduction" else "knee pain mini squat"
+        topic_map = {
+            "shoulder_abduction": "shoulder abduction",
+            "sit_to_stand_5x": "sit to stand fall risk older adults",
+            "balance_hold": "single leg tandem balance fall prevention",
+        }
+        topic = topic_map.get(intake.protocol_id, "knee pain mini squat")
         query = f"{topic} safe rehabilitation exercises guidelines"
         return QueryResult(
             query=query,

@@ -13,6 +13,12 @@ ESTIMATED_ERROR_DEG = 4.0
 KNEE_TARGET_BAND = (60.0, 115.0)
 KNEE_ASYMMETRY_WARN_DEG = 10.0
 VALGUS_WARN_PCT = 8.0
+SHOULDER_TARGET_BAND = (150.0, 180.0)
+SHOULDER_ASYMMETRY_WARN_DEG = 12.0
+TRUNK_LEAN_WARN_DEG = 8.0
+STS_FALL_RISK_SEC = 12.0
+BALANCE_PELVIC_DROP_WARN_DEG = 5.0
+BALANCE_SWAY_WARN_PCT = 6.0
 
 
 def vector_angle_deg(v1: Sequence[float], v2: Sequence[float]) -> float:
@@ -49,6 +55,44 @@ def trunk_lean_deg(
     """Compute torso lean away from vertical up-axis in degrees."""
     torso = np.asarray(mid_shoulder, dtype=float) - np.asarray(mid_hip, dtype=float)
     return float(round(vector_angle_deg(torso, up_axis), 2))
+
+
+def shoulder_abduction_deg(
+    elbow: Sequence[float],
+    shoulder: Sequence[float],
+    mid_hip: Sequence[float],
+    mid_shoulder: Sequence[float],
+) -> float:
+    """Angle between upper arm (elbow - shoulder) and downward torso (0 deg at side, 180 overhead)."""
+    arm = np.asarray(elbow, dtype=float) - np.asarray(shoulder, dtype=float)
+    down_torso = np.asarray(mid_hip, dtype=float) - np.asarray(mid_shoulder, dtype=float)
+    return float(round(vector_angle_deg(arm, down_torso), 2))
+
+
+def pelvic_drop_deg(
+    left_hip: Sequence[float],
+    right_hip: Sequence[float],
+) -> float:
+    """Contralateral pelvic tilt from the horizontal X-Z plane in degrees (0 deg = level)."""
+    diff = np.asarray(right_hip, dtype=float) - np.asarray(left_hip, dtype=float)
+    horiz = math.sqrt(float(diff[0]) ** 2 + float(diff[2]) ** 2) if len(diff) > 2 else abs(float(diff[0]))
+    if horiz < 1e-6:
+        return 0.0
+    return float(round(math.degrees(math.atan2(abs(float(diff[1])), horiz)), 2))
+
+
+def com_sway_pct(
+    mid_hip_xs: Sequence[float],
+    hip_widths: Sequence[float],
+) -> float:
+    """Standard deviation of lateral center-of-mass X offset normalized by mean hip width (%)."""
+    if len(mid_hip_xs) < 2:
+        return 0.0
+    mean_width = float(np.mean(np.asarray(hip_widths, dtype=float))) if hip_widths else 0.0
+    if mean_width < 1e-6:
+        return 0.0
+    std_x = float(np.std(np.asarray(mid_hip_xs, dtype=float)))
+    return float(round((std_x / mean_width) * 100.0, 2))
 
 
 def frontal_valgus_proxy_pct(
@@ -388,3 +432,475 @@ def analyze_knee_mini_squat(
         "keyframes": keyframe_specs,
         "frames": pose_frames,
     }
+
+
+def _low_confidence_telemetry(
+    session_id: str,
+    protocol_id: str,
+    raw_frame_count: int,
+    fps: int,
+    duration_sec: float,
+    backend: str,
+    model: str,
+    mean_conf: float,
+    usable_ratio: float,
+    primary_label: str,
+    left_label: str,
+    right_label: str,
+    band: tuple[float, float],
+) -> dict[str, Any]:
+    return {
+        "session_id": session_id,
+        "protocol_id": protocol_id,
+        "backend": backend,
+        "model": model,
+        "fps": fps,
+        "frame_count": raw_frame_count,
+        "duration_sec": round(float(duration_sec), 2),
+        "quality": {
+            "mean_confidence": mean_conf,
+            "framing_ok": False,
+            "usable_frame_ratio": usable_ratio,
+            "estimated_error_deg": ESTIMATED_ERROR_DEG,
+            "warnings": [
+                f"Mean keypoint confidence ({mean_conf:.2f}) is below the {MIN_CONFIDENCE:.2f} reliability threshold. Retake in bright lighting with your full body visible."
+            ],
+        },
+        "metrics": {
+            "primary_metric_label": primary_label,
+            "left_label": left_label,
+            "right_label": right_label,
+            "left_peak_rom_deg": 0.0,
+            "right_peak_rom_deg": 0.0,
+            "asymmetry_delta_deg": 0.0,
+            "target_band_min_deg": band[0],
+            "target_band_max_deg": band[1],
+            "max_deviation_value": 0.0,
+            "max_deviation_label": "Insufficient confidence — angles withheld",
+            "rep_count": 0,
+            "rep_peaks_sec": [],
+        },
+        "flagged_events": [
+            {
+                "timestamp_sec": 0.0,
+                "code": "low_confidence_retake",
+                "label": "Framing/lighting too unclear — retake needed",
+                "severity": "caution",
+                "measured_value": mean_conf,
+                "unit": "confidence",
+                "keyframe_id": None,
+            }
+        ],
+        "keyframes": [],
+        "frames": [],
+    }
+
+
+def analyze_shoulder_abduction(
+    session_id: str,
+    raw_frames: Sequence[dict[str, Any]],
+    fps: int,
+    duration_sec: float,
+    backend: str,
+    model: str,
+) -> dict[str, Any]:
+    """Build PoseTelemetry dict for shoulder_abduction with <0.65 confidence refusal."""
+    confidences = [float(f.get("conf", 0.0)) for f in raw_frames]
+    mean_conf = round(float(np.mean(confidences)), 3) if confidences else 0.0
+    usable_count = sum(1 for c in confidences if c >= MIN_CONFIDENCE)
+    usable_ratio = round(usable_count / len(confidences), 3) if confidences else 0.0
+    if not raw_frames or mean_conf < MIN_CONFIDENCE or usable_ratio < 0.5:
+        return _low_confidence_telemetry(
+            session_id, "shoulder_abduction", len(raw_frames), fps, duration_sec, backend, model,
+            mean_conf, usable_ratio, "Peak shoulder abduction", "Left peak ROM", "Right peak ROM",
+            SHOULDER_TARGET_BAND,
+        )
+
+    timestamps: list[float] = []
+    left_raw: list[float] = []
+    right_raw: list[float] = []
+    trunk_raw: list[float] = []
+    for frame in raw_frames:
+        lm3 = frame["landmarks_3d"]
+        timestamps.append(round(float(frame["t"]), 3))
+        left_raw.append(
+            shoulder_abduction_deg(lm3["left_elbow"], lm3["left_shoulder"], lm3["mid_hip"], lm3["mid_shoulder"])
+        )
+        right_raw.append(
+            shoulder_abduction_deg(lm3["right_elbow"], lm3["right_shoulder"], lm3["mid_hip"], lm3["mid_shoulder"])
+        )
+        trunk_raw.append(trunk_lean_deg(lm3["mid_shoulder"], lm3["mid_hip"]))
+
+    left_smooth = smooth_series(left_raw)
+    right_smooth = smooth_series(right_raw)
+    trunk_smooth = smooth_series(trunk_raw)
+    avg_curve = [(l + r) * 0.5 for l, r in zip(left_smooth, right_smooth)]
+    rep_peaks = detect_rep_peaks(avg_curve, timestamps, min_peak_deg=60.0, min_prominence_deg=20.0)
+
+    left_peak = round(max(left_smooth), 1)
+    right_peak = round(max(right_smooth), 1)
+    asymmetry_delta = round(abs(left_peak - right_peak), 1)
+    max_lean = round(max(trunk_smooth), 1)
+    lean_idx = int(np.argmax(np.asarray(trunk_smooth, dtype=float)))
+
+    flagged_events: list[dict[str, Any]] = []
+    if max_lean > TRUNK_LEAN_WARN_DEG:
+        flagged_events.append(
+            {
+                "timestamp_sec": round(timestamps[lean_idx], 2),
+                "code": "trunk_lean_compensation",
+                "label": "Trunk lean compensation",
+                "severity": "caution",
+                "measured_value": max_lean,
+                "unit": "deg tilt",
+                "keyframe_id": None,
+            }
+        )
+    if asymmetry_delta > SHOULDER_ASYMMETRY_WARN_DEG:
+        asym_idx = int(
+            np.argmax(np.abs(np.asarray(left_smooth, dtype=float) - np.asarray(right_smooth, dtype=float)))
+        )
+        flagged_events.append(
+            {
+                "timestamp_sec": round(timestamps[asym_idx], 2),
+                "code": "asymmetry_shoulder_abduction",
+                "label": "Left/right abduction asymmetry",
+                "severity": "caution",
+                "measured_value": asymmetry_delta,
+                "unit": "deg delta",
+                "keyframe_id": None,
+            }
+        )
+
+    flagged_events.sort(key=lambda ev: float(ev["timestamp_sec"]))
+    keyframe_specs = select_clinical_keyframe_specs(duration_sec, rep_peaks, flagged_events)
+    for ev in flagged_events:
+        if keyframe_specs:
+            ev["keyframe_id"] = min(
+                keyframe_specs,
+                key=lambda kf: abs(float(kf["timestamp_sec"]) - float(ev["timestamp_sec"])),
+            )["id"]
+
+    pose_frames = [
+        {
+            "t": timestamps[i],
+            "conf": round(float(frame.get("conf", 0.0)), 2),
+            "angles_deg": {
+                "left_shoulder": round(left_smooth[i], 1),
+                "right_shoulder": round(right_smooth[i], 1),
+                "trunk_lean": round(trunk_smooth[i], 1),
+            },
+            "landmarks_2d": frame["landmarks_2d"],
+        }
+        for i, frame in enumerate(raw_frames)
+    ]
+    return {
+        "session_id": session_id,
+        "protocol_id": "shoulder_abduction",
+        "backend": backend,
+        "model": model,
+        "fps": fps,
+        "frame_count": len(pose_frames),
+        "duration_sec": round(float(duration_sec), 2),
+        "quality": {
+            "mean_confidence": round(mean_conf, 2),
+            "framing_ok": True,
+            "usable_frame_ratio": round(usable_ratio, 2),
+            "estimated_error_deg": ESTIMATED_ERROR_DEG,
+            "warnings": [],
+        },
+        "metrics": {
+            "primary_metric_label": "Peak shoulder abduction",
+            "left_label": "Left peak ROM",
+            "right_label": "Right peak ROM",
+            "left_peak_rom_deg": left_peak,
+            "right_peak_rom_deg": right_peak,
+            "asymmetry_delta_deg": asymmetry_delta,
+            "target_band_min_deg": SHOULDER_TARGET_BAND[0],
+            "target_band_max_deg": SHOULDER_TARGET_BAND[1],
+            "max_deviation_value": max_lean,
+            "max_deviation_label": "Contralateral trunk lean (deg)",
+            "rep_count": len(rep_peaks),
+            "rep_peaks_sec": rep_peaks,
+        },
+        "flagged_events": flagged_events,
+        "keyframes": keyframe_specs,
+        "frames": pose_frames,
+    }
+
+
+def analyze_sit_to_stand_5x(
+    session_id: str,
+    raw_frames: Sequence[dict[str, Any]],
+    fps: int,
+    duration_sec: float,
+    backend: str,
+    model: str,
+) -> dict[str, Any]:
+    """Build PoseTelemetry dict for sit_to_stand_5x (CDC STEADI <12s fall-risk screen)."""
+    confidences = [float(f.get("conf", 0.0)) for f in raw_frames]
+    mean_conf = round(float(np.mean(confidences)), 3) if confidences else 0.0
+    usable_count = sum(1 for c in confidences if c >= MIN_CONFIDENCE)
+    usable_ratio = round(usable_count / len(confidences), 3) if confidences else 0.0
+    if not raw_frames or mean_conf < MIN_CONFIDENCE or usable_ratio < 0.5:
+        return _low_confidence_telemetry(
+            session_id, "sit_to_stand_5x", len(raw_frames), fps, duration_sec, backend, model,
+            mean_conf, usable_ratio, "5-rep chair-rise flexion", "Left peak ROM", "Right peak ROM",
+            (0.0, 100.0),
+        )
+
+    timestamps: list[float] = []
+    left_raw: list[float] = []
+    right_raw: list[float] = []
+    trunk_raw: list[float] = []
+    for frame in raw_frames:
+        lm3 = frame["landmarks_3d"]
+        timestamps.append(round(float(frame["t"]), 3))
+        left_raw.append(knee_flexion_deg(lm3["left_hip"], lm3["left_knee"], lm3["left_ankle"]))
+        right_raw.append(knee_flexion_deg(lm3["right_hip"], lm3["right_knee"], lm3["right_ankle"]))
+        trunk_raw.append(trunk_lean_deg(lm3["mid_shoulder"], lm3["mid_hip"]))
+
+    left_smooth = smooth_series(left_raw)
+    right_smooth = smooth_series(right_raw)
+    trunk_smooth = smooth_series(trunk_raw)
+    avg_curve = [(l + r) * 0.5 for l, r in zip(left_smooth, right_smooth)]
+
+    # Standing peaks appear as flexion minima (< 25 deg); invert curve to detect standing completions
+    inv_curve = [max(0.0, 120.0 - v) for v in avg_curve]
+    rep_peaks = detect_rep_peaks(inv_curve, timestamps, min_peak_deg=70.0, min_prominence_deg=20.0, min_distance_sec=1.0)
+    elapsed_sec = round(duration_sec, 1)
+
+    left_peak = round(max(left_smooth), 1)
+    right_peak = round(max(right_smooth), 1)
+    asymmetry_delta = round(abs(left_peak - right_peak), 1)
+
+    flagged_events: list[dict[str, Any]] = []
+    if elapsed_sec >= STS_FALL_RISK_SEC:
+        flagged_events.append(
+            {
+                "timestamp_sec": round(timestamps[-1], 2),
+                "code": "elevated_fall_risk_sts",
+                "label": "Elevated 5x sit-to-stand time (>=12s)",
+                "severity": "caution",
+                "measured_value": elapsed_sec,
+                "unit": "sec",
+                "keyframe_id": None,
+            }
+        )
+    if asymmetry_delta > KNEE_ASYMMETRY_WARN_DEG:
+        asym_idx = int(
+            np.argmax(np.abs(np.asarray(left_smooth, dtype=float) - np.asarray(right_smooth, dtype=float)))
+        )
+        flagged_events.append(
+            {
+                "timestamp_sec": round(timestamps[asym_idx], 2),
+                "code": "asymmetry_sts_extension",
+                "label": "Asymmetric chair-rise depth",
+                "severity": "caution",
+                "measured_value": asymmetry_delta,
+                "unit": "deg delta",
+                "keyframe_id": None,
+            }
+        )
+
+    flagged_events.sort(key=lambda ev: float(ev["timestamp_sec"]))
+    keyframe_specs = select_clinical_keyframe_specs(duration_sec, rep_peaks, flagged_events)
+    for ev in flagged_events:
+        if keyframe_specs:
+            ev["keyframe_id"] = min(
+                keyframe_specs,
+                key=lambda kf: abs(float(kf["timestamp_sec"]) - float(ev["timestamp_sec"])),
+            )["id"]
+
+    pose_frames = [
+        {
+            "t": timestamps[i],
+            "conf": round(float(frame.get("conf", 0.0)), 2),
+            "angles_deg": {
+                "left_knee": round(left_smooth[i], 1),
+                "right_knee": round(right_smooth[i], 1),
+                "trunk_lean": round(trunk_smooth[i], 1),
+            },
+            "landmarks_2d": frame["landmarks_2d"],
+        }
+        for i, frame in enumerate(raw_frames)
+    ]
+    return {
+        "session_id": session_id,
+        "protocol_id": "sit_to_stand_5x",
+        "backend": backend,
+        "model": model,
+        "fps": fps,
+        "frame_count": len(pose_frames),
+        "duration_sec": round(float(duration_sec), 2),
+        "quality": {
+            "mean_confidence": round(mean_conf, 2),
+            "framing_ok": True,
+            "usable_frame_ratio": round(usable_ratio, 2),
+            "estimated_error_deg": ESTIMATED_ERROR_DEG,
+            "warnings": [],
+        },
+        "metrics": {
+            "primary_metric_label": "5x Sit-to-Stand knee flexion",
+            "left_label": "Left peak flexion",
+            "right_label": "Right peak flexion",
+            "left_peak_rom_deg": left_peak,
+            "right_peak_rom_deg": right_peak,
+            "asymmetry_delta_deg": asymmetry_delta,
+            "target_band_min_deg": 0.0,
+            "target_band_max_deg": 100.0,
+            "max_deviation_value": elapsed_sec,
+            "max_deviation_label": "Total elapsed time (s · <12s target)",
+            "rep_count": len(rep_peaks),
+            "rep_peaks_sec": rep_peaks,
+        },
+        "flagged_events": flagged_events,
+        "keyframes": keyframe_specs,
+        "frames": pose_frames,
+    }
+
+
+def analyze_balance_hold(
+    session_id: str,
+    raw_frames: Sequence[dict[str, Any]],
+    fps: int,
+    duration_sec: float,
+    backend: str,
+    model: str,
+) -> dict[str, Any]:
+    """Build PoseTelemetry dict for single-leg / tandem balance hold."""
+    confidences = [float(f.get("conf", 0.0)) for f in raw_frames]
+    mean_conf = round(float(np.mean(confidences)), 3) if confidences else 0.0
+    usable_count = sum(1 for c in confidences if c >= MIN_CONFIDENCE)
+    usable_ratio = round(usable_count / len(confidences), 3) if confidences else 0.0
+    if not raw_frames or mean_conf < MIN_CONFIDENCE or usable_ratio < 0.5:
+        return _low_confidence_telemetry(
+            session_id, "balance_hold", len(raw_frames), fps, duration_sec, backend, model,
+            mean_conf, usable_ratio, "Pelvic tilt & lateral sway", "Peak pelvic tilt", "Steady hold (s)",
+            (0.0, 5.0),
+        )
+
+    timestamps: list[float] = []
+    pelvic_raw: list[float] = []
+    mid_hip_xs: list[float] = []
+    hip_widths: list[float] = []
+    for frame in raw_frames:
+        lm3 = frame["landmarks_3d"]
+        timestamps.append(round(float(frame["t"]), 3))
+        pelvic_raw.append(pelvic_drop_deg(lm3["left_hip"], lm3["right_hip"]))
+        mid_hip_xs.append(float(lm3["mid_hip"][0]))
+        hip_vec = np.asarray(lm3["right_hip"], dtype=float) - np.asarray(lm3["left_hip"], dtype=float)
+        hip_widths.append(float(np.linalg.norm(hip_vec)))
+
+    pelvic_smooth = smooth_series(pelvic_raw)
+    sway_total = com_sway_pct(mid_hip_xs, hip_widths)
+    mean_x = float(np.mean(np.asarray(mid_hip_xs, dtype=float)))
+    mean_w = max(float(np.mean(np.asarray(hip_widths, dtype=float))), 1e-6)
+    sway_series = [round((abs(x - mean_x) / mean_w) * 100.0, 1) for x in mid_hip_xs]
+
+    peak_drop = round(max(pelvic_smooth), 1)
+    drop_idx = int(np.argmax(np.asarray(pelvic_smooth, dtype=float)))
+    dt = float(np.median(np.diff(np.asarray(timestamps, dtype=float)))) if len(timestamps) > 1 else 1.0 / max(1, fps)
+    steady_frames = sum(1 for deg in pelvic_smooth if deg <= 8.0)
+    steady_hold_sec = round(min(duration_sec, steady_frames * dt), 1)
+
+    flagged_events: list[dict[str, Any]] = []
+    if peak_drop > BALANCE_PELVIC_DROP_WARN_DEG:
+        flagged_events.append(
+            {
+                "timestamp_sec": round(timestamps[drop_idx], 2),
+                "code": "pelvic_drop_excess",
+                "label": "Contralateral pelvic drop",
+                "severity": "caution",
+                "measured_value": peak_drop,
+                "unit": "deg tilt",
+                "keyframe_id": None,
+            }
+        )
+    if sway_total > BALANCE_SWAY_WARN_PCT:
+        sway_idx = int(np.argmax(np.asarray(sway_series, dtype=float)))
+        flagged_events.append(
+            {
+                "timestamp_sec": round(timestamps[sway_idx], 2),
+                "code": "elevated_lateral_sway",
+                "label": "Elevated lateral CoM sway",
+                "severity": "caution",
+                "measured_value": sway_total,
+                "unit": "% hip width",
+                "keyframe_id": None,
+            }
+        )
+
+    flagged_events.sort(key=lambda ev: float(ev["timestamp_sec"]))
+    keyframe_specs = select_clinical_keyframe_specs(duration_sec, [round(duration_sec * 0.5, 2)], flagged_events)
+    for ev in flagged_events:
+        if keyframe_specs:
+            ev["keyframe_id"] = min(
+                keyframe_specs,
+                key=lambda kf: abs(float(kf["timestamp_sec"]) - float(ev["timestamp_sec"])),
+            )["id"]
+
+    pose_frames = [
+        {
+            "t": timestamps[i],
+            "conf": round(float(frame.get("conf", 0.0)), 2),
+            "angles_deg": {
+                "pelvic_drop": round(max(0.0, pelvic_smooth[i]), 1),
+                "lateral_sway": sway_series[i],
+            },
+            "landmarks_2d": frame["landmarks_2d"],
+        }
+        for i, frame in enumerate(raw_frames)
+    ]
+    return {
+        "session_id": session_id,
+        "protocol_id": "balance_hold",
+        "backend": backend,
+        "model": model,
+        "fps": fps,
+        "frame_count": len(pose_frames),
+        "duration_sec": round(float(duration_sec), 2),
+        "quality": {
+            "mean_confidence": round(mean_conf, 2),
+            "framing_ok": True,
+            "usable_frame_ratio": round(usable_ratio, 2),
+            "estimated_error_deg": ESTIMATED_ERROR_DEG,
+            "warnings": [],
+        },
+        "metrics": {
+            "primary_metric_label": "Pelvic tilt & lateral sway",
+            "left_label": "Peak pelvic tilt",
+            "right_label": "Steady hold (s)",
+            "left_peak_rom_deg": peak_drop,
+            "right_peak_rom_deg": steady_hold_sec,
+            "asymmetry_delta_deg": peak_drop,
+            "target_band_min_deg": 0.0,
+            "target_band_max_deg": BALANCE_PELVIC_DROP_WARN_DEG,
+            "max_deviation_value": sway_total,
+            "max_deviation_label": "Lateral CoM sway std (% hip width)",
+            "rep_count": 1,
+            "rep_peaks_sec": [round(timestamps[drop_idx], 2)],
+        },
+        "flagged_events": flagged_events,
+        "keyframes": keyframe_specs,
+        "frames": pose_frames,
+    }
+
+
+def analyze_protocol(
+    protocol_id: str,
+    session_id: str,
+    raw_frames: Sequence[dict[str, Any]],
+    fps: int,
+    duration_sec: float,
+    backend: str,
+    model: str,
+) -> dict[str, Any]:
+    """Dispatch kinematics analyzer for any of the 4 supported clinical protocols."""
+    if protocol_id == "shoulder_abduction":
+        return analyze_shoulder_abduction(session_id, raw_frames, fps, duration_sec, backend, model)
+    if protocol_id == "sit_to_stand_5x":
+        return analyze_sit_to_stand_5x(session_id, raw_frames, fps, duration_sec, backend, model)
+    if protocol_id == "balance_hold":
+        return analyze_balance_hold(session_id, raw_frames, fps, duration_sec, backend, model)
+    return analyze_knee_mini_squat(session_id, raw_frames, fps, duration_sec, backend, model)
