@@ -128,4 +128,30 @@ test.describe("Interactive 3D clinical mannequin (Guide + Studio 2D/3D toggle)",
     await expect(page.getByTestId("mannequin-3d-svg")).toBeVisible();
     await expect(page.getByTestId("goniometer-angle-callout")).toHaveText("124.5° ±4°");
   });
+
+  test("home hero preview defaults to interactive 3D Mannequin and toggles cleanly to 2D Overlay", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("hero-mode-3d")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("hero-mode-2d")).toHaveAttribute("aria-pressed", "false");
+
+    const svg = page.getByTestId("mannequin-3d-svg");
+    await expect(svg).toBeVisible();
+    await page.getByTestId("camera-preset-front").click();
+    await expect(svg).toHaveAttribute("data-yaw", "0");
+    await page.getByTestId("camera-preset-side").click();
+    await expect(svg).toHaveAttribute("data-yaw", "74");
+
+    await page.getByTestId("hero-mode-2d").click();
+    await expect(page.getByTestId("mannequin-3d-svg")).toHaveCount(0);
+    await expect(page.locator('svg[aria-label^="Digital goniometer"]')).toBeVisible();
+
+    await page.getByTestId("hero-mode-3d").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const noOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    );
+    expect(noOverflow).toBe(true);
+  });
 });

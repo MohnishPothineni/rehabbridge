@@ -90,6 +90,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
     frames.findIndex((f) => f.t >= 10.6),
   );
   const [frameIdx, setFrameIdx] = useState(peakIndex);
+  const [heroViewMode, setHeroViewMode] = useState<"2d" | "3d">("3d");
   const currentFrame = frames[frameIdx] ?? frames[0] ?? null;
 
   // Deterministic 15-second red-flag screening intake backed by POST /api/sessions
@@ -398,6 +399,16 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
               showLandmarks
               showRefBand
               compact
+              stageViewMode={heroViewMode}
+              mannequinBadgeLabel={t.studio.mannequinBadge}
+              mannequinFooterLabel={t.studio.mannequinFooter}
+              viewLabels={{
+                front: t.guide.viewFront,
+                threeQuarter: t.guide.viewThreeQuarter,
+                side: t.guide.viewSide,
+                dragHint: t.guide.dragToOrbit,
+                phoneTag: t.guide.phonePositionTag,
+              }}
             />
 
             <div className="mt-3 flex items-center gap-3">
@@ -415,6 +426,38 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                 className="board-range flex-1"
               />
               <span className="font-mono-tabular text-[0.75rem] text-[var(--ink-muted)]">22s</span>
+            </div>
+
+            <div
+              className="mt-2.5 grid grid-cols-2 rounded-[3px] border bg-[var(--tray-bg)] p-1"
+              style={{ borderColor: "var(--rule-hairline)" }}
+              role="group"
+              aria-label={t.studio.stageViewLabel}
+            >
+              {(
+                [
+                  { id: "3d" as const, testId: "hero-mode-3d", label: t.studio.stageMode3d },
+                  { id: "2d" as const, testId: "hero-mode-2d", label: t.studio.stageMode2d },
+                ] as const
+              ).map((item) => {
+                const active = heroViewMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-testid={item.testId}
+                    aria-pressed={active}
+                    onClick={() => setHeroViewMode(item.id)}
+                    className="min-h-[44px] cursor-pointer rounded-[2px] text-[0.84rem] font-bold transition-colors duration-150"
+                    style={{
+                      backgroundColor: active ? "var(--plate-bg)" : "transparent",
+                      color: active ? "var(--status-active)" : "var(--ink-muted)",
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
 
             <dl
