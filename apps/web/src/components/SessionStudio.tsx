@@ -13,6 +13,7 @@ import {
   FileText,
   Layers,
   Mail,
+  MapPin,
   Pause,
   Play,
   Printer,
@@ -118,6 +119,12 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const [traceState, setTraceState] = useState<PipelineTrace>(initialSession.trace);
   const [tab, setTab] = useState<DossierTab>("summary");
   const [expandedDrills, setExpandedDrills] = useState<Record<string, boolean>>({});
+  const [clinicianModalOpen, setClinicianModalOpen] = useState(false);
+  const openClinicianBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeClinicianModal = useCallback(() => {
+    setClinicianModalOpen(false);
+    requestAnimationFrame(() => openClinicianBtnRef.current?.focus());
+  }, []);
   const [copiedLink, setCopiedLink] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState("");
   const [printing, setPrinting] = useState(false);
@@ -614,7 +621,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   useEffect(() => {
     if (isStop || duration <= 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (traceOpen) return;
+      if (traceOpen || clinicianModalOpen) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -648,7 +655,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [duration, isStop, seekTo, session.telemetry.flagged_events, traceOpen]);
+  }, [clinicianModalOpen, duration, isStop, seekTo, session.telemetry.flagged_events, traceOpen]);
 
   const currentFrame = interpolatePoseFrame(frames, currentTime);
 
@@ -1052,6 +1059,20 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
+              ref={openClinicianBtnRef}
+              type="button"
+              data-testid="open-clinician-modal-btn"
+              onClick={() => setClinicianModalOpen(true)}
+              className="no-print inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[3px] border-[1.5px] bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+              style={{
+                borderColor: isStop ? "var(--status-stop)" : "var(--status-active)",
+                color: isStop ? "var(--status-stop-ink)" : "var(--status-active)",
+              }}
+            >
+              <MapPin className="h-3.5 w-3.5" strokeWidth={2} />
+              <span>{t.clinicianFinder.heading}</span>
+            </button>
+            <button
               type="button"
               data-testid="studio-read-aloud-btn"
               onClick={() =>
@@ -1177,13 +1198,18 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                     {t.studio.clinicExamBody}
                   </p>
                 </div>
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    data-testid="stop-find-care-btn"
+                    onClick={() => setClinicianModalOpen(true)}
+                    className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-[3px] bg-[var(--status-stop)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:opacity-90"
+                  >
+                    <MapPin className="h-4 w-4" strokeWidth={2} />
+                    <span>{t.clinicianFinder.stopHeading}</span>
+                  </button>
+                </div>
               </div>
-              <ClinicianLocator
-                protocolId={session.telemetry.protocol_id}
-                isStop={true}
-                onScheduleClinic={handleScheduleClinicVisit}
-                calendarBusy={careBusy}
-              />
             </>
             ) : isLowConfidence ? (
               <div
@@ -2161,18 +2187,11 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         <button
                           type="button"
                           data-testid="summary-find-care-btn"
-                          onClick={() => {
-                            setTab("care");
-                            requestAnimationFrame(() => {
-                              document
-                                .getElementById("clinician-locator")
-                                ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                            });
-                          }}
+                          onClick={() => setClinicianModalOpen(true)}
                           className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-[0.88rem] font-bold text-[var(--status-active)] hover:underline"
                         >
+                          <MapPin className="h-4 w-4" strokeWidth={1.75} />
                           <span>{t.clinicianFinder.summaryJumpBtn}</span>
-                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
                         </button>
                       </div>
                     </>
@@ -2589,6 +2608,19 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       )}
 
                       <div className="border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
+                        <button
+                          type="button"
+                          data-testid="care-find-care-btn"
+                          onClick={() => setClinicianModalOpen(true)}
+                          className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[3px] border-[1.5px] bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--status-active)] transition-colors duration-150 hover:bg-[var(--status-active-tint)]"
+                          style={{ borderColor: "var(--status-active)" }}
+                        >
+                          <MapPin className="h-4 w-4" strokeWidth={2} />
+                          <span>{t.clinicianFinder.heading}</span>
+                        </button>
+                      </div>
+
+                      <div className="border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
                         <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
                           Questions for your physical therapist
                         </h3>
@@ -2598,13 +2630,6 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           ))}
                         </ul>
                       </div>
-
-                      <ClinicianLocator
-                        protocolId={session.telemetry.protocol_id}
-                        isStop={false}
-                        onScheduleClinic={handleScheduleClinicVisit}
-                        calendarBusy={careBusy}
-                      />
                     </div>
                   )}
 
@@ -2624,6 +2649,15 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
         onClose={closeTrace}
         trace={traceState}
         dataSource={dataSource}
+      />
+
+      <ClinicianLocator
+        open={clinicianModalOpen}
+        onClose={closeClinicianModal}
+        protocolId={session.telemetry.protocol_id}
+        isStop={isStop}
+        onScheduleClinic={handleScheduleClinicVisit}
+        calendarBusy={careBusy}
       />
     </div>
   );

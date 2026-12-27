@@ -47,7 +47,7 @@ const MOCK_CLINICIANS = {
   ],
 };
 
-test.describe("Find Care Near Me interactive clinician map & directory", () => {
+test.describe("Find Care Near Me interactive clinician map popup", () => {
   test("home board clarifies users only pick one matching screen", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("protocol-pick-one-note")).toContainText(
@@ -55,7 +55,7 @@ test.describe("Find Care Near Me interactive clinician map & directory", () => {
     );
   });
 
-  test("Case A Care Plan renders interactive map, phone/directions links, and wires clinic into calendar", async ({
+  test("Case A opens clinician popup above the fold with top-left X, live map, and calendar action", async ({
     page,
   }) => {
     let postedCalendarPayload: Record<string, unknown> | null = null;
@@ -90,10 +90,24 @@ test.describe("Find Care Near Me interactive clinician map & directory", () => {
     });
 
     await page.goto("/session/case-a-knee-valgus");
-    await page.getByTestId("summary-find-care-btn").click();
-    await expect(page.getByTestId("clinician-locator")).toBeVisible();
-    await expect(page.getByTestId("clinician-privacy-note")).toContainText("never saved");
+    // Popup is NOT rendered inline at the bottom on load
+    await expect(page.getByTestId("clinician-modal")).toHaveCount(0);
 
+    // Open directly from the top action bar with zero scrolling
+    await page.getByTestId("open-clinician-modal-btn").click();
+    const modal = page.getByTestId("clinician-modal");
+    await expect(modal).toBeVisible();
+
+    // Assert X close button sits to the left of the title (top-left corner)
+    const closeBtn = page.getByTestId("clinician-modal-close");
+    const titleEl = page.getByTestId("clinician-modal-title");
+    const closeBox = await closeBtn.boundingBox();
+    const titleBox = await titleEl.boundingBox();
+    expect(closeBox).not.toBeNull();
+    expect(titleBox).not.toBeNull();
+    expect(closeBox!.x).toBeLessThan(titleBox!.x);
+
+    await expect(page.getByTestId("clinician-privacy-note")).toContainText("never saved");
     await page.locator("#clinician-location-input").fill("94107");
     await page.getByTestId("clinician-search-btn").click();
 
@@ -117,15 +131,20 @@ test.describe("Find Care Near Me interactive clinician map & directory", () => {
     expect(postedCalendarPayload?.clinic_name).toBe("Ace Physical Therapy & Sports Medicine");
     expect(postedCalendarPayload?.clinic_phone).toBe("(415) 777-5009");
 
-    // Zero horizontal overflow on 390x844 mobile
+    // Zero horizontal overflow on 390x844 mobile while modal is open
     await page.setViewportSize({ width: 390, height: 844 });
     const noOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(noOverflow).toBe(true);
+
+    // Close via top-left X returns straight to the simulation
+    await closeBtn.click();
+    await expect(page.getByTestId("clinician-modal")).toHaveCount(0);
+    await expect(page.getByTestId("goniometer-angle-callout")).toBeVisible();
   });
 
-  test("Case C Safety Stop shows urgent clinician map and supports geolocation lookup", async ({
+  test("Case C Safety Stop opens urgent popup via button, geolocates, and closes with Escape", async ({
     page,
     context,
   }) => {
@@ -146,8 +165,11 @@ test.describe("Find Care Near Me interactive clinician map & directory", () => {
     });
 
     await page.goto("/session/case-c-red-flag-stop");
-    await expect(page.getByTestId("clinician-locator")).toBeVisible();
-    await expect(page.getByTestId("clinician-locator")).toContainText(
+    await expect(page.getByTestId("clinician-modal")).toHaveCount(0);
+
+    await page.getByTestId("stop-find-care-btn").click();
+    await expect(page.getByTestId("clinician-modal")).toBeVisible();
+    await expect(page.getByTestId("clinician-modal-title")).toContainText(
       "Find urgent or orthopedic care near me",
     );
 
@@ -156,5 +178,8 @@ test.describe("Find Care Near Me interactive clinician map & directory", () => {
     await expect(page.locator(".rehab-map-pin--urgent")).toHaveCount(2);
     expect(capturedQueryUrl).toContain("urgent_only=true");
     expect(capturedQueryUrl).toContain("lat=37.7655");
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("clinician-modal")).toHaveCount(0);
   });
 });

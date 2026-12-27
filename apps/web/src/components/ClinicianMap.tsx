@@ -10,6 +10,7 @@ interface ClinicianMapProps {
   clinicians: ClinicianResult[];
   selectedId: string | null;
   isUrgent: boolean;
+  heightClass?: string;
   onSelect: (id: string) => void;
 }
 
@@ -49,6 +50,7 @@ export function ClinicianMap({
   clinicians,
   selectedId,
   isUrgent,
+  heightClass = "h-[300px] lg:h-[440px]",
   onSelect,
 }: ClinicianMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -108,6 +110,7 @@ export function ClinicianMap({
 
   useEffect(() => {
     let active = true;
+    let invalidateTimer: number | null = null;
     const node = containerRef.current;
     if (!node) return;
 
@@ -136,10 +139,12 @@ export function ClinicianMap({
       layerGroupRef.current = group;
       mapRef.current = map;
       renderMarkers(L, map, group);
+      invalidateTimer = window.setTimeout(() => map.invalidateSize(), 120);
     });
 
     return () => {
       active = false;
+      if (invalidateTimer !== null) window.clearTimeout(invalidateTimer);
       markersRef.current.clear();
       layerGroupRef.current = null;
       if (mapRef.current) {
@@ -172,7 +177,7 @@ export function ClinicianMap({
   return (
     <div
       data-testid="clinician-map"
-      className="rehab-map relative z-0 isolate h-[290px] w-full overflow-hidden rounded-[3px] border-[1.5px] bg-[var(--tray-bg)]"
+      className={`rehab-map relative z-0 isolate ${heightClass} w-full overflow-hidden rounded-[3px] border-[1.5px] bg-[var(--tray-bg)]`}
       style={{ borderColor: "var(--rule-strong)" }}
     >
       <div
