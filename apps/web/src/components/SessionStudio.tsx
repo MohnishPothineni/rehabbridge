@@ -23,7 +23,11 @@ import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
 import { ProtocolGuideCard } from "./ProtocolGuideCard";
-import { getDrillGuide } from "@/lib/exercise-guides";
+import {
+  EMERGENCY_NOW_SIGNS,
+  PAIN_MONITORING_RULES,
+  getDrillGuide,
+} from "@/lib/exercise-guides";
 import {
   authorizeComposioToolkit,
   deleteSession,
@@ -567,6 +571,27 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                     </li>
                   ))}
                 </ul>
+                <div
+                  data-testid="emergency-vs-clinic-card"
+                  className="mt-5 space-y-2.5 rounded-[3px] border-[1.5px] bg-[var(--plate-bg)] p-4 text-[0.88rem] text-[var(--ink-primary)]"
+                  style={{ borderColor: "var(--status-stop)" }}
+                >
+                  <p className="font-bold text-[var(--status-stop-ink)]">
+                    Call emergency services right now (e.g., 911 or local emergency number) if you
+                    notice:
+                  </p>
+                  <ul className="list-disc space-y-1 pl-5 leading-relaxed">
+                    {EMERGENCY_NOW_SIGNS.map((sign) => (
+                      <li key={sign}>{sign}</li>
+                    ))}
+                  </ul>
+                  <p className="border-t pt-2.5 text-[0.84rem] text-[var(--ink-muted)]" style={{ borderColor: "var(--rule-hairline)" }}>
+                    <span className="font-bold text-[var(--ink-primary)]">
+                      Otherwise, arrange a prompt in-person clinic exam:
+                    </span>{" "}
+                    use the referral actions on the right while keeping exercise paused.
+                  </p>
+                </div>
               </div>
             ) : isLowConfidence ? (
               <div
@@ -1126,6 +1151,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   {[
                     ["Session ID", session.id],
                     ["Protocol", session.protocol_name],
+                    ["Age band", session.intake.age_band],
                     ["Pain score", `${session.intake.pain_score} / 10`],
                     ["Language", session.intake.language.toUpperCase()],
                     ["24h consent", session.intake.consent_24h_delete ? "Confirmed" : "Missing"],
@@ -1372,6 +1398,26 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                             );
                           })}
                         </ul>
+                        <div
+                          data-testid="pain-monitoring-rule"
+                          className="mt-4 space-y-1.5 rounded-[3px] border bg-[var(--tray-bg)] p-3.5 text-[0.84rem] leading-relaxed text-[var(--ink-tray-muted)]"
+                          style={{ borderColor: "var(--rule-hairline)" }}
+                        >
+                          <h3 className="font-bold text-[var(--ink-primary)]">
+                            During &amp; next-day pain rule (24-hour check)
+                          </h3>
+                          <p>
+                            <span className="font-semibold text-[var(--ink-primary)]">During: </span>
+                            {PAIN_MONITORING_RULES.during}
+                          </p>
+                          <p>
+                            <span className="font-semibold text-[var(--ink-primary)]">Next 24h: </span>
+                            {PAIN_MONITORING_RULES.nextDay}
+                          </p>
+                          <p className="font-semibold text-[var(--status-drift-ink)]">
+                            {PAIN_MONITORING_RULES.scaleBack}
+                          </p>
+                        </div>
                       </div>
 
                       <div>

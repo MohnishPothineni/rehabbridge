@@ -224,3 +224,17 @@ export function getDrillGuide(title: string, _protocolId?: ProtocolId): DrillGui
   const match = DRILL_GUIDES.find((entry) => lower.includes(entry.match));
   return match ? match.guide : FALLBACK_DRILL_GUIDE;
 }
+
+export const EMERGENCY_NOW_SIGNS: string[] = [
+  "Chest pain, sudden shortness of breath, fainting, or dizziness—especially with calf swelling",
+  "Loss of bowel or bladder control, or new numbness in the groin or both legs",
+  "Visibly deformed joint, open wound, or sudden inability to bear any weight on the leg",
+];
+
+export const PAIN_MONITORING_RULES = {
+  during:
+    "Keep discomfort at or below 3/10—mild muscle work or stretch is fine; stop right away on sharp pain, pinching, locking, or dizziness.",
+  nextDay: "Within 24 hours: mild muscle warmth that eases quickly is normal.",
+  scaleBack:
+    "If joint swelling, stiffness, or pain is worse the next morning, cut reps and range in half—or pause until a physical therapist evaluates you.",
+};

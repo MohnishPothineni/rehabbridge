@@ -16,6 +16,7 @@ export interface RedFlagIntake {
   radiating_nerve_symptoms: boolean;
   calf_swelling_or_warmth: boolean;
   unapproved_post_op: boolean;
+  dizziness_or_chest_pain?: boolean;
   patient_note: string;
   consent_24h_delete: boolean;
 }

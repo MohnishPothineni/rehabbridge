@@ -85,10 +85,12 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
 
   // Deterministic 15-second red-flag screening intake backed by POST /api/sessions
   const [protocolId, setProtocolId] = useState<ProtocolId>("knee_mini_squat");
+  const [ageBand, setAgeBand] = useState<"18-34" | "35-49" | "50-64" | "65+">("50-64");
   const [acutePop, setAcutePop] = useState(false);
   const [nerveSymptoms, setNerveSymptoms] = useState(false);
   const [calfSwelling, setCalfSwelling] = useState(false);
   const [postOp, setPostOp] = useState(false);
+  const [dizzinessOrChestPain, setDizzinessOrChestPain] = useState(false);
   const [painScore, setPainScore] = useState(3);
   const [consent, setConsent] = useState(false);
   const [intakeNote, setIntakeNote] = useState("");
@@ -100,6 +102,8 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   if (nerveSymptoms) triggeredFlags.push("Radiating nerve pain or numbness");
   if (calfSwelling) triggeredFlags.push("Sudden calf swelling or warmth");
   if (postOp) triggeredFlags.push("Recent unapproved post-op surgery");
+  if (dizzinessOrChestPain)
+    triggeredFlags.push("Dizziness, fainting, chest pain, or shortness of breath");
   if (painScore >= 7) triggeredFlags.push(`Pain rated ${painScore}/10 (>= 7 threshold)`);
   const isStopped = triggeredFlags.length > 0;
 
@@ -111,12 +115,13 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
       const created = await createSession({
         protocol_id: protocolId,
         language,
-        age_band: "50-64",
+        age_band: ageBand,
         pain_score: painScore,
         acute_trauma_or_pop: acutePop,
         radiating_nerve_symptoms: nerveSymptoms,
         calf_swelling_or_warmth: calfSwelling,
         unapproved_post_op: postOp,
+        dizziness_or_chest_pain: dizzinessOrChestPain,
         patient_note: intakeNote.trim(),
         consent_24h_delete: consent,
       });
@@ -336,29 +341,53 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
             </p>
 
             <form onSubmit={handleSubmit} className="mt-6">
-              <div className="mb-5">
-                <label htmlFor="protocol-select" className="block text-[0.88rem] font-bold">
-                  Movement protocol
-                </label>
-                <select
-                  id="protocol-select"
-                  value={protocolId}
-                  onChange={(e) => setProtocolId(e.target.value as ProtocolId)}
-                  className="mt-1.5 min-h-[48px] w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)]"
-                  style={{ borderColor: "var(--rule-hairline)" }}
-                >
-                  {PROTOCOLS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code} — {p.name}
-                    </option>
-                  ))}
-                </select>
-                <p
-                  data-testid="intake-protocol-hint"
-                  className="mt-1.5 text-[0.82rem] text-[var(--ink-muted)]"
-                >
-                  {PROTOCOL_GUIDES[protocolId].plainLabel} · {PROTOCOL_GUIDES[protocolId].repsAndPace}
-                </p>
+              <div className="mb-5 grid gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label htmlFor="protocol-select" className="block text-[0.88rem] font-bold">
+                    Movement protocol
+                  </label>
+                  <select
+                    id="protocol-select"
+                    value={protocolId}
+                    onChange={(e) => setProtocolId(e.target.value as ProtocolId)}
+                    className="mt-1.5 min-h-[48px] w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)]"
+                    style={{ borderColor: "var(--rule-hairline)" }}
+                  >
+                    {PROTOCOLS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <p
+                    data-testid="intake-protocol-hint"
+                    className="mt-1.5 text-[0.82rem] text-[var(--ink-muted)]"
+                  >
+                    {PROTOCOL_GUIDES[protocolId].plainLabel} · {PROTOCOL_GUIDES[protocolId].repsAndPace}
+                  </p>
+                </div>
+                <div className="sm:col-span-1">
+                  <label htmlFor="age-band-select" className="block text-[0.88rem] font-bold">
+                    Age band
+                  </label>
+                  <select
+                    id="age-band-select"
+                    value={ageBand}
+                    onChange={(e) =>
+                      setAgeBand(e.target.value as "18-34" | "35-49" | "50-64" | "65+")
+                    }
+                    className="mt-1.5 min-h-[48px] w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)]"
+                    style={{ borderColor: "var(--rule-hairline)" }}
+                  >
+                    <option value="18-34">18–34</option>
+                    <option value="35-49">35–49</option>
+                    <option value="50-64">50–64</option>
+                    <option value="65+">65+</option>
+                  </select>
+                  <p className="mt-1.5 text-[0.82rem] text-[var(--ink-muted)]">
+                    Tailors fall-risk guidance.
+                  </p>
+                </div>
               </div>
 
               <div className="space-y-2.5">
@@ -386,6 +415,12 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                     checked: postOp,
                     onChange: setPostOp,
                     label: "Recent surgery without clinician clearance to exercise",
+                  },
+                  {
+                    id: "flag-dizziness",
+                    checked: dizzinessOrChestPain,
+                    onChange: setDizzinessOrChestPain,
+                    label: "Dizziness, fainting, chest pain, or shortness of breath",
                   },
                 ].map((item) => (
                   <label
@@ -490,6 +525,11 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                       <p className="mt-1 text-[0.88rem]">
                         Triggered: {triggeredFlags.join(" · ")}. Submitting opens a clinician-referral
                         stop dossier with zero exercise drills.
+                      </p>
+                      <p className="mt-2 text-[0.84rem] font-semibold">
+                        Call emergency services (e.g., 911 or your local emergency number) right
+                        away for chest pain, shortness of breath, fainting, groin numbness/bowel-bladder
+                        loss, or inability to bear weight.
                       </p>
                       <Link
                         href="/session/case-c-red-flag-stop"

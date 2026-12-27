@@ -294,6 +294,10 @@ export function ProtocolGuideCard({
             <p className="mt-1.5 font-semibold text-[var(--status-drift-ink)]">
               {guide.stopIf}
             </p>
+            <p className="mt-1 text-[0.82rem] text-[var(--ink-tray-muted)]">
+              24-hour check: if joint pain or swelling is worse tomorrow, pause and check with a
+              clinician.
+            </p>
           </div>
         </div>
       </div>

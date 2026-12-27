@@ -125,6 +125,7 @@ def test_create_session_rejects_missing_consent(tmp_path: Path) -> None:
         {"radiating_nerve_symptoms": True},
         {"calf_swelling_or_warmth": True},
         {"unapproved_post_op": True},
+        {"dizziness_or_chest_pain": True},
     ],
 )
 def test_each_red_flag_trigger_halts_session_and_persists_citations(
@@ -161,6 +162,7 @@ def test_safe_intake_creates_unguessable_persisted_session(tmp_path: Path) -> No
     payload = {
         "protocol_id": "knee_mini_squat",
         "language": "es",
+        "age_band": "65+",
         "pain_score": 3,
         "patient_note": "Mild stiffness on stairs.",
         "consent_24h_delete": True,
@@ -177,6 +179,7 @@ def test_safe_intake_creates_unguessable_persisted_session(tmp_path: Path) -> No
     assert s1["assessment"]["safety_status"] == "cleared"
     assert s1["intake"]["patient_note"] == "Mild stiffness on stairs."
     assert s1["intake"]["language"] == "es"
+    assert s1["intake"]["age_band"] == "65+"
     assert tavily.calls == []
 
     fetched = client.get(f"/api/sessions/{s1['id']}")

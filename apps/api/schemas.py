@@ -23,6 +23,7 @@ class RedFlagIntake(BaseModel):
     radiating_nerve_symptoms: bool = False
     calf_swelling_or_warmth: bool = False
     unapproved_post_op: bool = False
+    dizziness_or_chest_pain: bool = False
     patient_note: str = ""
     consent_24h_delete: bool = False
 

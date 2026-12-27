@@ -85,6 +85,8 @@ def evaluate_red_flags(intake: RedFlagIntake) -> SafetyGateResult:
         flags.append("Sudden calf swelling or warmth")
     if intake.unapproved_post_op:
         flags.append("Recent surgery without clinician exercise clearance")
+    if intake.dizziness_or_chest_pain:
+        flags.append("Dizziness, fainting, chest pain, or shortness of breath")
     if intake.pain_score >= 7:
         flags.append(f"Pain rated {intake.pain_score} / 10 (at or above 7 / 10 threshold)")
 
