@@ -70,12 +70,24 @@ def enforce_red_flag_action_filter(
 def build_calendar_arguments(
     detail: SessionDetail,
     is_referral: bool = False,
+    clinic_name: str | None = None,
+    clinic_address: str | None = None,
+    clinic_phone: str | None = None,
 ) -> dict[str, Any]:
     """Always target Google Calendar 'primary' (never 'me')."""
     start_dt = (datetime.now(timezone.utc) + timedelta(days=1)).replace(
         hour=9, minute=0, second=0, microsecond=0
     )
-    end_dt = start_dt + timedelta(minutes=30 if is_referral else 15)
+    end_dt = start_dt + timedelta(minutes=30 if (is_referral or clinic_name) else 15)
+
+    clinic_lines = []
+    if clinic_name:
+        clinic_lines.append(f"Clinic: {clinic_name}")
+    if clinic_address:
+        clinic_lines.append(f"Address: {clinic_address}")
+    if clinic_phone:
+        clinic_lines.append(f"Phone: {clinic_phone}")
+    clinic_block = ("\n\n" + "\n".join(clinic_lines)) if clinic_lines else ""
 
     if is_referral:
         flags = "; ".join(detail.assessment.triggered_flags) or "acute red-flag symptom"
@@ -83,8 +95,20 @@ def build_calendar_arguments(
             f"Urgent in-person clinician evaluation recommended for {detail.protocol_name}.\n"
             f"Triggered safety flags: {flags}\n"
             "No exercise drills were assigned."
+            f"{clinic_block}"
         )
-        summary = f"RehabBridge: In-person clinician evaluation ({detail.case_code})"
+        summary = (
+            f"RehabBridge: Clinic visit — {clinic_name} ({detail.case_code})"
+            if clinic_name
+            else f"RehabBridge: In-person clinician evaluation ({detail.case_code})"
+        )
+    elif clinic_name:
+        description = (
+            f"RehabBridge clinician visit reminder for {detail.protocol_name}.\n"
+            f"Optical error band: ±{detail.telemetry.quality.estimated_error_deg:.0f}°"
+            f"{clinic_block}"
+        )
+        summary = f"RehabBridge: Clinic visit — {clinic_name}"
     else:
         drills = "\n".join(f"- {d.title} ({d.dosage})" for d in detail.assessment.drills) or "- Gentle pain-free mobility check"
         description = (
@@ -377,7 +401,11 @@ class ComposioV3Adapter:
                 if action in ("calendar_schedule", "clinician_booking"):
                     tool_slug = "GOOGLECALENDAR_CREATE_EVENT"
                     args = build_calendar_arguments(
-                        detail, is_referral=(action == "clinician_booking")
+                        detail,
+                        is_referral=(action == "clinician_booking"),
+                        clinic_name=req.clinic_name,
+                        clinic_address=req.clinic_address,
+                        clinic_phone=req.clinic_phone,
                     )
                     privacy_mode = "metrics_only"
                 elif action == "notion_log":
@@ -458,7 +486,13 @@ class LocalDemoComposioAdapter:
 
         for action in req.actions:
             if action in ("calendar_schedule", "clinician_booking"):
-                args = build_calendar_arguments(detail, is_referral=(action == "clinician_booking"))
+                args = build_calendar_arguments(
+                    detail,
+                    is_referral=(action == "clinician_booking"),
+                    clinic_name=req.clinic_name,
+                    clinic_address=req.clinic_address,
+                    clinic_phone=req.clinic_phone,
+                )
                 receipts.append(
                     ComposioReceipt(
                         tool="GOOGLECALENDAR_CREATE_EVENT",

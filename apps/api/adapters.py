@@ -3,6 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Protocol, Sequence
 
+from clinicians_client import (
+    ClinicianDirectoryAdapter,
+    build_default_clinician_adapter,
+)
 from compute import ComputeJobResult, build_default_compute_adapter
 from composio_adapter import build_default_composio_adapter
 from safety_gate import SafetyGateResult
@@ -133,6 +137,7 @@ class ExternalAdapters:
     composio: ComposioAdapter
     voice_agent: VoiceAgentAdapter | None = None
     speech: SpeechAdapter | None = None
+    clinicians: ClinicianDirectoryAdapter | None = None
 
     @classmethod
     def default(cls) -> ExternalAdapters:
@@ -145,4 +150,5 @@ class ExternalAdapters:
             composio=build_default_composio_adapter(),
             voice_agent=build_default_voice_agent(),
             speech=build_default_speech_adapter(),
+            clinicians=build_default_clinician_adapter(),
         )

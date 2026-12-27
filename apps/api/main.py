@@ -8,9 +8,9 @@ import secrets
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
 
@@ -22,9 +22,11 @@ from safety_gate import (
     enforce_post_ai_safety,
     evaluate_red_flags,
 )
+from clinicians_client import LocalDemoClinicianAdapter
 from composio_adapter import RedFlagActionBlockedError, resolve_target_user_id
 from schemas import (
     ClinicalAssessment,
+    ClinicianSpecialtyFilter,
     ComposioActionRequest,
     ComposioActionResponse,
     ComposioAuthorizeRequest,
@@ -32,6 +34,8 @@ from schemas import (
     ComputeTrace,
     DeleteSessionResponse,
     LanguageCode,
+    NearbyCliniciansResponse,
+    ProtocolId,
     RedFlagIntake,
     ReferenceCaseSummary,
     SessionDetail,
@@ -1011,6 +1015,45 @@ def create_app(
             toolkit=req.toolkit,
             callback_url=req.callback_url,
         )
+
+    @api.get("/api/clinicians/nearby", response_model=NearbyCliniciansResponse)
+    async def find_nearby_clinicians(
+        query: Optional[str] = None,
+        lat: Optional[float] = None,
+        lon: Optional[float] = None,
+        protocol_id: ProtocolId = "knee_mini_squat",
+        urgent_only: bool = False,
+        specialty: ClinicianSpecialtyFilter = "auto",
+        radius_km: float = Query(15.0, ge=1.0, le=50.0),
+        limit: int = Query(8, ge=1, le=12),
+    ) -> NearbyCliniciansResponse:
+        has_query = bool(query and query.strip())
+        has_coords = lat is not None and lon is not None
+        if not has_query and not has_coords:
+            raise HTTPException(
+                status_code=422,
+                detail="Provide a ZIP/city query or both lat and lon coordinates.",
+            )
+        if has_coords and not (-90.0 <= float(lat) <= 90.0 and -180.0 <= float(lon) <= 180.0):
+            raise HTTPException(
+                status_code=422,
+                detail="Coordinates out of valid latitude/longitude bounds.",
+            )
+
+        directory = ports.clinicians or LocalDemoClinicianAdapter()
+        try:
+            return await directory.find_nearby(
+                query=query.strip() if has_query else None,
+                lat=float(lat) if has_coords else None,
+                lon=float(lon) if has_coords else None,
+                protocol_id=protocol_id,
+                urgent_only=urgent_only,
+                specialty=specialty,
+                radius_km=radius_km,
+                limit=limit,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @api.delete("/api/sessions/{session_id}", response_model=DeleteSessionResponse)
     def delete_session(session_id: str) -> DeleteSessionResponse:

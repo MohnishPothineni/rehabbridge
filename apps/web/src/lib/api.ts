@@ -1,11 +1,14 @@
 import { FALLBACK_CASES, FALLBACK_CASE_SUMMARIES } from "./fallback-cases";
 import type {
+  ClinicianSpecialtyFilter,
   ComposioActionRequest,
   ComposioActionResponse,
   ComposioAuthorizeRequest,
   ComposioAuthorizeResponse,
   DeleteSessionResponse,
   LanguageCode,
+  NearbyCliniciansResponse,
+  ProtocolId,
   RedFlagIntake,
   ReferenceCaseSummary,
   SessionDetail,
@@ -319,4 +322,44 @@ export async function synthesizeVoiceAudio(
     throw new Error(`Speech synthesis failed (${res.status}).`);
   }
   return await res.blob();
+}
+
+export async function fetchNearbyClinicians(params: {
+  query?: string;
+  lat?: number;
+  lon?: number;
+  protocolId: ProtocolId;
+  urgentOnly: boolean;
+  specialty: ClinicianSpecialtyFilter;
+  radiusKm?: number;
+  limit?: number;
+}): Promise<NearbyCliniciansResponse> {
+  const qs = new URLSearchParams({
+    protocol_id: params.protocolId,
+    urgent_only: String(params.urgentOnly),
+    specialty: params.specialty,
+    radius_km: String(params.radiusKm ?? 15),
+    limit: String(params.limit ?? 8),
+  });
+  if (params.query?.trim()) {
+    qs.set("query", params.query.trim());
+  }
+  if (params.lat !== undefined && params.lon !== undefined) {
+    qs.set("lat", String(params.lat));
+    qs.set("lon", String(params.lon));
+  }
+  const res = await fetch(`${API_BASE}/api/clinicians/nearby?${qs.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let message = `Clinic search failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as NearbyCliniciansResponse;
 }

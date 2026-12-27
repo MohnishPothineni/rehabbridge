@@ -25,6 +25,7 @@ import {
 import { useAccessibility } from "./AccessibilityProvider";
 import { AngleTraceChart } from "./AngleTraceChart";
 import { BoardHeader } from "./BoardHeader";
+import { ClinicianLocator } from "./ClinicianLocator";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
 import { ProtocolGuideCard } from "./ProtocolGuideCard";
@@ -47,6 +48,7 @@ import {
 import { getAdjacentEventTime, interpolatePoseFrame } from "@/lib/pose-interpolation";
 import type {
   CareActionType,
+  ClinicianResult,
   ComposioToolkit,
   DeleteSessionResponse,
   PipelineTrace,
@@ -184,6 +186,36 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
       }));
     } catch (err) {
       setCareError(err instanceof Error ? err.message : "Care action failed.");
+    } finally {
+      setCareBusy(false);
+    }
+  };
+
+  const handleScheduleClinicVisit = async (clinic: ClinicianResult) => {
+    const opts = careOptionsRef.current;
+    setCareError(null);
+    setCareBusy(true);
+    try {
+      const action: CareActionType = session.assessment.red_flag_override
+        ? "clinician_booking"
+        : "calendar_schedule";
+      const res = await executeComposioActions(session.id, {
+        actions: [action],
+        mode: opts.careMode,
+        skeleton_only: true,
+        recipient_email: opts.recipientEmail.trim() || undefined,
+        clinic_name: clinic.name,
+        clinic_address: clinic.address,
+        clinic_phone: clinic.phone ?? undefined,
+      });
+      setCareReceipts((prev) => [...prev, ...res.receipts]);
+      setTraceState((prev) => ({
+        ...prev,
+        composio: [...prev.composio, ...res.receipts],
+      }));
+    } catch (err) {
+      setCareError(err instanceof Error ? err.message : "Care action failed.");
+      throw err;
     } finally {
       setCareBusy(false);
     }
@@ -1102,6 +1134,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
           {/* LEFT STAGE (60%): Digital Goniometer + timeline + synced chart */}
           <section className="space-y-4 lg:col-span-7">
             {isStop ? (
+              <>
               <div
                 className="rounded-[4px] border-[1.5px] p-8"
                 style={{
@@ -1126,8 +1159,8 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                 </ul>
                 <div
                   data-testid="emergency-vs-clinic-card"
-                  className="mt-5 space-y-2.5 rounded-[3px] border-[1.5px] bg-[var(--plate-bg)] p-4 text-[0.88rem] text-[var(--ink-primary)]"
-                  style={{ borderColor: "var(--status-stop)" }}
+                  className="mt-5 space-y-2.5 border-t pt-4 text-[0.88rem] text-[var(--status-stop-ink)]"
+                  style={{ borderColor: "rgba(201,29,29,0.28)" }}
                 >
                   <p className="font-bold text-[var(--status-stop-ink)]">
                     {t.studio.emergencyNowHeading}
@@ -1137,14 +1170,21 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       <li key={sign}>{sign}</li>
                     ))}
                   </ul>
-                  <p className="border-t pt-2.5 text-[0.84rem] text-[var(--ink-muted)]" style={{ borderColor: "var(--rule-hairline)" }}>
-                    <span className="font-bold text-[var(--ink-primary)]">
+                  <p className="pt-1 text-[0.84rem] text-[var(--status-stop-ink)]">
+                    <span className="font-bold">
                       {t.studio.clinicExamLead}
                     </span>{" "}
                     {t.studio.clinicExamBody}
                   </p>
                 </div>
               </div>
+              <ClinicianLocator
+                protocolId={session.telemetry.protocol_id}
+                isStop={true}
+                onScheduleClinic={handleScheduleClinicVisit}
+                calendarBusy={careBusy}
+              />
+            </>
             ) : isLowConfidence ? (
               <div
                 data-testid="low-confidence-card"
@@ -2116,6 +2156,25 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           </ul>
                         </div>
                       )}
+
+                      <div className="border-t pt-3" style={{ borderColor: "var(--rule-hairline)" }}>
+                        <button
+                          type="button"
+                          data-testid="summary-find-care-btn"
+                          onClick={() => {
+                            setTab("care");
+                            requestAnimationFrame(() => {
+                              document
+                                .getElementById("clinician-locator")
+                                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                            });
+                          }}
+                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-[0.88rem] font-bold text-[var(--status-active)] hover:underline"
+                        >
+                          <span>{t.clinicianFinder.summaryJumpBtn}</span>
+                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </button>
+                      </div>
                     </>
                   )}
 
@@ -2539,6 +2598,13 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           ))}
                         </ul>
                       </div>
+
+                      <ClinicianLocator
+                        protocolId={session.telemetry.protocol_id}
+                        isStop={false}
+                        onScheduleClinic={handleScheduleClinicVisit}
+                        calendarBusy={careBusy}
+                      />
                     </div>
                   )}
 

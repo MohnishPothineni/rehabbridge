@@ -255,6 +255,9 @@ class ComposioActionRequest(BaseModel):
     mode: CareActionMode = "demo_workspace"
     skeleton_only: bool = True
     recipient_email: Optional[str] = None
+    clinic_name: Optional[str] = None
+    clinic_address: Optional[str] = None
+    clinic_phone: Optional[str] = None
 
 
 class ComposioActionResponse(BaseModel):
@@ -317,6 +320,46 @@ class VoiceCapabilitiesResponse(BaseModel):
     tts_model: str
     llm_model: str
     gpu_speech_configured: bool
+
+
+ClinicianSpecialtyFilter = Literal[
+    "auto",
+    "physical_therapy",
+    "orthopedics",
+    "urgent_care",
+]
+
+
+class ClinicianResult(BaseModel):
+    id: str
+    name: str
+    specialty: str
+    category: Literal["physical_therapy", "orthopedics", "urgent_care", "clinic"]
+    phone: Optional[str] = None
+    address: str
+    lat: float
+    lon: float
+    distance_km: float
+    source: Literal["cms_nppes", "openstreetmap", "offline_demo"]
+    npi: Optional[str] = None
+    directions_url: str
+
+
+class FallbackDirectoryLink(BaseModel):
+    name: str
+    url: str
+    region: str
+
+
+class NearbyCliniciansResponse(BaseModel):
+    query_label: str
+    center_lat: float
+    center_lon: float
+    specialty_focus: str
+    source: str
+    clinicians: list[ClinicianResult] = Field(default_factory=list)
+    notice: str
+    fallback_directories: list[FallbackDirectoryLink] = Field(default_factory=list)
 
 
 class VoiceTtsRequest(BaseModel):

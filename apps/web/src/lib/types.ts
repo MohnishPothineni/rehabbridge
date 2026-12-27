@@ -244,6 +244,9 @@ export interface ComposioActionRequest {
   mode: CareActionMode;
   skeleton_only?: boolean;
   recipient_email?: string;
+  clinic_name?: string;
+  clinic_address?: string;
+  clinic_phone?: string;
 }
 
 export interface ComposioActionResponse {
@@ -306,6 +309,44 @@ export interface VoiceCapabilitiesResponse {
   tts_model: string;
   llm_model: string;
   gpu_speech_configured: boolean;
+}
+
+export type ClinicianSpecialtyFilter =
+  | "auto"
+  | "physical_therapy"
+  | "orthopedics"
+  | "urgent_care";
+
+export interface ClinicianResult {
+  id: string;
+  name: string;
+  specialty: string;
+  category: "physical_therapy" | "orthopedics" | "urgent_care" | "clinic";
+  phone: string | null;
+  address: string;
+  lat: number;
+  lon: number;
+  distance_km: number;
+  source: "cms_nppes" | "openstreetmap" | "offline_demo";
+  npi: string | null;
+  directions_url: string;
+}
+
+export interface FallbackDirectoryLink {
+  name: string;
+  url: string;
+  region: string;
+}
+
+export interface NearbyCliniciansResponse {
+  query_label: string;
+  center_lat: number;
+  center_lon: number;
+  specialty_focus: string;
+  source: string;
+  clinicians: ClinicianResult[];
+  notice: string;
+  fallback_directories: FallbackDirectoryLink[];
 }
 
 export interface VoiceSttResponse {

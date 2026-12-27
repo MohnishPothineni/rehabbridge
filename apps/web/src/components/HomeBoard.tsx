@@ -289,6 +289,12 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
 
             {/* 4-row Swiss departure-board protocol timetable */}
             <div className="mt-7 lg:mt-8">
+              <p
+                data-testid="protocol-pick-one-note"
+                className="mb-2.5 text-[0.86rem] font-semibold text-[var(--ink-primary)]"
+              >
+                {t.home.pickOneHint}
+              </p>
               <div
                 className="grid grid-cols-12 border-b-[1.5px] pb-2 text-[0.75rem] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]"
                 style={{ borderColor: "var(--rule-strong)" }}

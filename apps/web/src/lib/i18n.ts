@@ -7,6 +7,7 @@ export interface UiStrings {
     heroLead: string;
     inspectCaseA: string;
     safetyCheckCta: string;
+    pickOneHint: string;
     colBay: string;
     colProtocol: string;
     colAction: string;
@@ -167,6 +168,31 @@ export interface UiStrings {
     stopReadingBtn: string;
     confirmDeletePrompt: string;
   };
+  clinicianFinder: {
+    heading: string;
+    stopHeading: string;
+    subheading: string;
+    stopSubheading: string;
+    placeholder: string;
+    searchBtn: string;
+    useLocationBtn: string;
+    locating: string;
+    searching: string;
+    filterAuto: string;
+    filterPt: string;
+    filterOrtho: string;
+    filterUrgent: string;
+    privacyNote: string;
+    callLabel: string;
+    phoneUnlisted: string;
+    directionsLabel: string;
+    scheduleVisitBtn: string;
+    scheduledBtn: string;
+    emptyState: string;
+    locationDenied: string;
+    fallbackHeading: string;
+    summaryJumpBtn: string;
+  };
 }
 
 const EN: UiStrings = {
@@ -177,6 +203,8 @@ const EN: UiStrings = {
       "Measure joint range of motion, flag home fall hazards, and review exercises cited from NIH, AAOS, and NHS guidelines. No account required. Videos auto-delete in 24 hours.",
     inspectCaseA: "Inspect Case A",
     safetyCheckCta: "Safety check",
+    pickOneHint:
+      "Pick the one screen that matches your concern — you do not need to do all four.",
     colBay: "Bay",
     colProtocol: "Movement Protocol",
     colAction: "Action",
@@ -370,6 +398,36 @@ const EN: UiStrings = {
     confirmDeletePrompt:
       "Say or type 'confirm delete' to permanently delete your video and session data.",
   },
+  clinicianFinder: {
+    heading: "Find care near me",
+    stopHeading: "Find urgent or orthopedic care near me",
+    subheading:
+      "RehabBridge screens movement but does not diagnose. Search licensed clinics nearby by ZIP code, city, or GPS.",
+    stopSubheading:
+      "Safety stop active — locate a nearby urgent care or orthopedic clinic for an in-person exam.",
+    placeholder: "ZIP code or city, state (e.g., 94107)",
+    searchBtn: "Search clinics",
+    useLocationBtn: "Use my location",
+    locating: "Locating...",
+    searching: "Searching...",
+    filterAuto: "Matched",
+    filterPt: "Physical therapy",
+    filterOrtho: "Orthopedics",
+    filterUrgent: "Urgent care",
+    privacyNote:
+      "Privacy: your ZIP or GPS coordinates are used only for this lookup and are never saved or sent to AI models.",
+    callLabel: "Call",
+    phoneUnlisted: "Phone unlisted",
+    directionsLabel: "Directions",
+    scheduleVisitBtn: "Schedule visit reminder",
+    scheduledBtn: "Reminder added",
+    emptyState:
+      "No matching clinics returned for this area. Try another filter or use an official directory below.",
+    locationDenied:
+      "Location permission was unavailable. Enter a ZIP code or city instead.",
+    fallbackHeading: "Official directories",
+    summaryJumpBtn: "Find a physical therapist or clinic near me",
+  },
 };
 
 const ES: UiStrings = {
@@ -380,6 +438,8 @@ const ES: UiStrings = {
       "Mida el rango articular, detecte riesgos de caída en casa y revise ejercicios respaldados por NIH, AAOS y NHS. Sin cuenta. Los videos se borran en 24 horas.",
     inspectCaseA: "Ver Caso A",
     safetyCheckCta: "Control de seguridad",
+    pickOneHint:
+      "Elija solo la prueba que coincida con su molestia — no necesita hacer las cuatro.",
     colBay: "Bahía",
     colProtocol: "Protocolo de movimiento",
     colAction: "Acción",
@@ -573,6 +633,36 @@ const ES: UiStrings = {
     confirmDeletePrompt:
       "Diga o escriba 'confirm delete' para eliminar permanentemente su video y datos.",
   },
+  clinicianFinder: {
+    heading: "Buscar atención cerca de mí",
+    stopHeading: "Buscar atención urgente u ortopédica cercana",
+    subheading:
+      "RehabBridge evalúa movimiento pero no diagnostica. Busque clínicas cercanas por código postal, ciudad o GPS.",
+    stopSubheading:
+      "Pausa de seguridad activa: ubique un centro urgente u ortopédico para una revisión presencial.",
+    placeholder: "Código postal o ciudad (ej., 94107)",
+    searchBtn: "Buscar clínicas",
+    useLocationBtn: "Usar mi ubicación",
+    locating: "Ubicando...",
+    searching: "Buscando...",
+    filterAuto: "Sugerida",
+    filterPt: "Fisioterapia",
+    filterOrtho: "Ortopedia",
+    filterUrgent: "Urgencias",
+    privacyNote:
+      "Privacidad: su código postal o GPS se usa solo para esta búsqueda y nunca se guarda ni se envía a IA.",
+    callLabel: "Llamar",
+    phoneUnlisted: "Sin teléfono",
+    directionsLabel: "Cómo llegar",
+    scheduleVisitBtn: "Programar recordatorio",
+    scheduledBtn: "Recordatorio agregado",
+    emptyState:
+      "No se encontraron clínicas para esta zona. Pruebe otro filtro o use un directorio oficial abajo.",
+    locationDenied:
+      "No se pudo obtener su ubicación. Ingrese un código postal o ciudad.",
+    fallbackHeading: "Directorios oficiales",
+    summaryJumpBtn: "Buscar fisioterapeuta o clínica cerca de mí",
+  },
 };
 
 const FR: UiStrings = {
@@ -583,6 +673,8 @@ const FR: UiStrings = {
       "Mesurez l'amplitude articulaire, repérez les risques de chute à domicile et consultez des exercices issus de NIH, AAOS et NHS. Sans compte. Suppression sous 24 h.",
     inspectCaseA: "Voir le Cas A",
     safetyCheckCta: "Bilan sécurité",
+    pickOneHint:
+      "Choisissez uniquement le test qui correspond à votre gêne — inutile de faire les quatre.",
     colBay: "Poste",
     colProtocol: "Protocole de mouvement",
     colAction: "Action",
@@ -776,6 +868,36 @@ const FR: UiStrings = {
     confirmDeletePrompt:
       "Dites ou saisissez 'confirm delete' pour supprimer définitivement vos données.",
   },
+  clinicianFinder: {
+    heading: "Trouver un soin près de moi",
+    stopHeading: "Trouver un centre urgent ou orthopédique",
+    subheading:
+      "RehabBridge évalue le mouvement sans poser de diagnostic. Cherchez des cliniques par code postal, ville ou GPS.",
+    stopSubheading:
+      "Arrêt sécurité actif — trouvez une clinique urgente ou orthopédique pour un examen en personne.",
+    placeholder: "Code postal ou ville (ex. 94107)",
+    searchBtn: "Chercher",
+    useLocationBtn: "Ma position",
+    locating: "Localisation...",
+    searching: "Recherche...",
+    filterAuto: "Recommandée",
+    filterPt: "Kinésithérapie",
+    filterOrtho: "Orthopédie",
+    filterUrgent: "Urgences",
+    privacyNote:
+      "Confidentialité : votre position sert uniquement à cette recherche et n'est jamais enregistrée ni transmise à l'IA.",
+    callLabel: "Appeler",
+    phoneUnlisted: "Téléphone absent",
+    directionsLabel: "Itinéraire",
+    scheduleVisitBtn: "Planifier un rappel",
+    scheduledBtn: "Rappel ajouté",
+    emptyState:
+      "Aucune clinique trouvée pour ce secteur. Changez de filtre ou consultez un annuaire officiel ci-dessous.",
+    locationDenied:
+      "Localisation refusée. Saisissez un code postal ou une ville.",
+    fallbackHeading: "Annuaires officiels",
+    summaryJumpBtn: "Trouver un kinésithérapeute ou une clinique",
+  },
 };
 
 const HI: UiStrings = {
@@ -786,6 +908,8 @@ const HI: UiStrings = {
       "जोड़ों की गति मापें, घर में गिरने के जोखिम पहचानें और NIH, AAOS व NHS के प्रमाणित व्यायाम देखें। कोई खाता नहीं। वीडियो 24 घंटे में स्वतः हट जाते हैं।",
     inspectCaseA: "केस A देखें",
     safetyCheckCta: "सुरक्षा जाँच",
+    pickOneHint:
+      "अपनी समस्या से मेल खाने वाली केवल एक जाँच चुनें — चारों करने की ज़रूरत नहीं है।",
     colBay: "क्रम",
     colProtocol: "मूवमेंट प्रोटोकॉल",
     colAction: "कार्य",
@@ -979,6 +1103,36 @@ const HI: UiStrings = {
     confirmDeletePrompt:
       "अपना वीडियो और डेटा स्थायी रूप से हटाने के लिए 'confirm delete' बोलें या लिखें।",
   },
+  clinicianFinder: {
+    heading: "मेरे पास क्लिनिक खोजें",
+    stopHeading: "पास में आपातकालीन या हड्डी रोग क्लिनिक खोजें",
+    subheading:
+      "RehabBridge गति की जाँच करता है, निदान नहीं। पिन/ZIP कोड, शहर या GPS से नज़दीकी क्लिनिक देखें।",
+    stopSubheading:
+      "सुरक्षा रोक सक्रिय — प्रत्यक्ष जाँच के लिए नज़दीकी अर्जेन्ट केयर या ऑर्थोपेडिक क्लिनिक खोजें।",
+    placeholder: "ZIP कोड या शहर (जैसे 94107)",
+    searchBtn: "क्लिनिक खोजें",
+    useLocationBtn: "मेरी लोकेशन उपयोग करें",
+    locating: "लोकेशन मिल रही है...",
+    searching: "खोज रहा है...",
+    filterAuto: "सुझावित",
+    filterPt: "फ़िज़ियोथेरेपी",
+    filterOrtho: "ऑर्थोपेडिक",
+    filterUrgent: "अर्जेन्ट केयर",
+    privacyNote:
+      "गोपनीयता: आपका ZIP या GPS केवल इस खोज के लिए उपयोग होता है और कभी सहेजा या AI को नहीं भेजा जाता।",
+    callLabel: "कॉल करें",
+    phoneUnlisted: "नंबर उपलब्ध नहीं",
+    directionsLabel: "दिशा-निर्देश",
+    scheduleVisitBtn: "विज़िट रिमाइंडर सेट करें",
+    scheduledBtn: "रिमाइंडर जोड़ा गया",
+    emptyState:
+      "इस क्षेत्र में कोई क्लिनिक नहीं मिला। दूसरा फ़िल्टर चुनें या नीचे आधिकारिक निर्देशिका देखें।",
+    locationDenied:
+      "लोकेशन अनुमति उपलब्ध नहीं है। कृपया ZIP कोड या शहर लिखें।",
+    fallbackHeading: "आधिकारिक निर्देशिकाएँ",
+    summaryJumpBtn: "मेरे पास फ़िज़ियोथेरेपिस्ट या क्लिनिक खोजें",
+  },
 };
 
 const AR: UiStrings = {
@@ -989,6 +1143,8 @@ const AR: UiStrings = {
       "قس مدى حركة المفاصل، واكتشف مخاطر السقوط في المنزل، وراجع تمارين مستندة إلى إرشادات NIH وAAOS وNHS. بدون حساب. تُحذف المقاطع خلال 24 ساعة.",
     inspectCaseA: "معاينة الحالة A",
     safetyCheckCta: "فحص السلامة",
+    pickOneHint:
+      "اختر فحصاً واحداً يناسب شكواك — لست بحاجة لأداء الأربعة جميعاً.",
     colBay: "الرقم",
     colProtocol: "بروتوكول الحركة",
     colAction: "الإجراء",
@@ -1181,6 +1337,36 @@ const AR: UiStrings = {
     stopReadingBtn: "إيقاف القراءة",
     confirmDeletePrompt:
       "قل أو اكتب 'confirm delete' لحذف الفيديو والبيانات نهائياً.",
+  },
+  clinicianFinder: {
+    heading: "ابحث عن عيادة قريبة",
+    stopHeading: "ابحث عن رعاية عاجلة أو عظام قريبة",
+    subheading:
+      "يفحص RehabBridge الحركة ولا يشخّص. ابحث عن العيادات المرخّصة بالرمز البريدي أو المدينة أو GPS.",
+    stopSubheading:
+      "إيقاف السلامة مفعّل — ابحث عن عيادة رعاية عاجلة أو عظام لفحص حضوري.",
+    placeholder: "الرمز البريدي أو المدينة (مثل 94107)",
+    searchBtn: "بحث عن عيادات",
+    useLocationBtn: "استخدام موقعي",
+    locating: "جارٍ تحديد الموقع...",
+    searching: "جارٍ البحث...",
+    filterAuto: "مقترح",
+    filterPt: "علاج طبيعي",
+    filterOrtho: "عظام",
+    filterUrgent: "رعاية عاجلة",
+    privacyNote:
+      "الخصوصية: يُستخدم موقعك لهذا البحث فقط ولا يُحفظ أبداً أو يُرسل إلى نماذج الذكاء الاصطناعي.",
+    callLabel: "اتصال",
+    phoneUnlisted: "الهاتف غير مدرج",
+    directionsLabel: "الاتجاهات",
+    scheduleVisitBtn: "جدولة تذكير بالزيارة",
+    scheduledBtn: "تمت الإضافة",
+    emptyState:
+      "لم يتم العثور على عيادات في هذه المنطقة. جرّب تصفية أخرى أو الدلائل الرسمية أدناه.",
+    locationDenied:
+      "تعذّر الوصول للموقع. أدخل الرمز البريدي أو المدينة بدلاً من ذلك.",
+    fallbackHeading: "الدلائل الرسمية",
+    summaryJumpBtn: "ابحث عن أخصائي علاج طبيعي أو عيادة قريبة",
   },
 };
 
