@@ -162,6 +162,8 @@ export interface PipelineTrace {
     mode: string;
     status: string;
     external_url?: string | null;
+    detail?: string | null;
+    privacy_mode?: string | null;
   }>;
 }
 
@@ -214,4 +216,41 @@ export interface DeleteSessionResponse {
   session_id: string;
   deleted: boolean;
   deleted_objects: number;
+}
+
+export type CareActionType =
+  | "calendar_schedule"
+  | "notion_log"
+  | "gmail_report"
+  | "clinician_booking"
+  | "clinician_referral_email";
+
+export type CareActionMode = "demo_workspace" | "user_oauth";
+export type ComposioToolkit = "googlecalendar" | "notion" | "gmail";
+
+export interface ComposioActionRequest {
+  actions: CareActionType[];
+  mode: CareActionMode;
+  skeleton_only?: boolean;
+  recipient_email?: string;
+}
+
+export interface ComposioActionResponse {
+  session_id: string;
+  mode: CareActionMode;
+  user_id: string;
+  receipts: PipelineTrace["composio"];
+}
+
+export interface ComposioAuthorizeRequest {
+  toolkit: ComposioToolkit;
+  callback_url?: string;
+}
+
+export interface ComposioAuthorizeResponse {
+  session_id: string;
+  toolkit: ComposioToolkit;
+  user_id: string;
+  redirect_url: string;
+  is_demo_preview: boolean;
 }

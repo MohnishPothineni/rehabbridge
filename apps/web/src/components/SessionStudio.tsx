@@ -22,7 +22,9 @@ import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
 import {
+  authorizeComposioToolkit,
   deleteSession,
+  executeComposioActions,
   fetchSessionDetail,
   getSessionEventsUrl,
   requestUploadUrl,
@@ -30,7 +32,13 @@ import {
   uploadClipToPresignedUrl,
 } from "@/lib/api";
 import { getAdjacentEventTime, interpolatePoseFrame } from "@/lib/pose-interpolation";
-import type { DeleteSessionResponse, PipelineTrace, SessionDetail } from "@/lib/types";
+import type {
+  CareActionType,
+  ComposioToolkit,
+  DeleteSessionResponse,
+  PipelineTrace,
+  SessionDetail,
+} from "@/lib/types";
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 
@@ -71,6 +79,51 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const [traceState, setTraceState] = useState<PipelineTrace>(initialSession.trace);
   const [tab, setTab] = useState<DossierTab>("summary");
   const [careMode, setCareMode] = useState<"demo_workspace" | "user_oauth">("demo_workspace");
+  const [skeletonOnly, setSkeletonOnly] = useState(true);
+  const [careBusy, setCareBusy] = useState(false);
+  const [careError, setCareError] = useState<string | null>(null);
+  const [careReceipts, setCareReceipts] = useState<PipelineTrace["composio"]>([]);
+  const [oauthLink, setOauthLink] = useState<{
+    toolkit: ComposioToolkit;
+    redirectUrl: string;
+    isDemoPreview: boolean;
+  } | null>(null);
+
+  const handleRunCareActions = async (actions: CareActionType[]) => {
+    if (careBusy) return;
+    setCareError(null);
+    setCareBusy(true);
+    try {
+      const res = await executeComposioActions(session.id, {
+        actions,
+        mode: careMode,
+        skeleton_only: skeletonOnly,
+      });
+      setCareReceipts((prev) => [...prev, ...res.receipts]);
+      setTraceState((prev) => ({
+        ...prev,
+        composio: [...prev.composio, ...res.receipts],
+      }));
+    } catch (err) {
+      setCareError(err instanceof Error ? err.message : "Care action failed.");
+    } finally {
+      setCareBusy(false);
+    }
+  };
+
+  const handleAuthorizeToolkit = async (toolkit: ComposioToolkit) => {
+    setCareError(null);
+    try {
+      const res = await authorizeComposioToolkit(session.id, { toolkit });
+      setOauthLink({
+        toolkit: res.toolkit,
+        redirectUrl: res.redirect_url,
+        isDemoPreview: res.is_demo_preview,
+      });
+    } catch (err) {
+      setCareError(err instanceof Error ? err.message : "OAuth linking failed.");
+    }
+  };
 
   // Direct presigned upload state
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -938,26 +991,70 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                     Exercise reminders and workouts are withheld on safety-stop sessions. Only
                     clinician referral and appointment tools remain available.
                   </p>
-                  <ul className="mt-2.5 space-y-2">
+                  <div className="mt-2.5 space-y-2">
                     {[
-                      { icon: Calendar, label: "Book in-person clinician evaluation" },
-                      { icon: Mail, label: "Email red-flag summary to clinician" },
-                    ].map((action) => (
-                      <li
-                        key={action.label}
-                        className="flex min-h-[44px] items-center justify-between gap-3 rounded-[3px] border bg-[var(--board-bg)] px-3 py-2 text-[0.85rem]"
+                      {
+                        action: "clinician_booking" as const,
+                        icon: Calendar,
+                        label: "Book in-person clinician evaluation",
+                      },
+                      {
+                        action: "clinician_referral_email" as const,
+                        icon: Mail,
+                        label: "Email red-flag summary to clinician",
+                      },
+                    ].map((item) => (
+                      <button
+                        key={item.action}
+                        type="button"
+                        disabled={careBusy}
+                        onClick={() => handleRunCareActions([item.action])}
+                        className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 rounded-[3px] border bg-[var(--board-bg)] px-3 py-2 text-left text-[0.86rem] transition-colors duration-150 hover:bg-[var(--tray-bg)] disabled:cursor-not-allowed disabled:opacity-50"
                         style={{ borderColor: "var(--rule-hairline)" }}
                       >
                         <span className="inline-flex items-center gap-2 font-bold text-[var(--ink-primary)]">
-                          <action.icon className="h-4 w-4 text-[var(--status-stop-ink)]" strokeWidth={1.75} />
-                          {action.label}
+                          <item.icon className="h-4 w-4 text-[var(--status-stop-ink)]" strokeWidth={1.75} />
+                          {item.label}
                         </span>
-                        <span className="font-mono-tabular whitespace-nowrap text-[0.75rem] text-[var(--ink-muted)]">
-                          Coming soon
+                        <span className="font-mono-tabular whitespace-nowrap text-[0.75rem] font-semibold text-[var(--status-active)]">
+                          Run
                         </span>
-                      </li>
+                      </button>
                     ))}
-                  </ul>
+                  </div>
+                  {careError && (
+                    <div
+                      role="alert"
+                      className="mt-2.5 rounded-[3px] border-[1.5px] p-3 text-[0.84rem] font-bold"
+                      style={{
+                        borderColor: "var(--status-stop)",
+                        backgroundColor: "var(--status-stop-tint)",
+                        color: "var(--status-stop-ink)",
+                      }}
+                    >
+                      {careError}
+                    </div>
+                  )}
+                  {careReceipts.length > 0 && (
+                    <ul
+                      data-testid="referral-receipts"
+                      className="font-mono-tabular mt-3 space-y-2 text-[0.76rem]"
+                    >
+                      {careReceipts.map((r, idx) => (
+                        <li
+                          key={`${r.tool}-${idx}`}
+                          className="rounded-[3px] border bg-[var(--status-safe-tint)] p-2.5 text-[var(--ink-primary)]"
+                          style={{ borderColor: "var(--status-safe)" }}
+                        >
+                          <div className="flex flex-wrap justify-between gap-2 font-semibold text-[var(--status-safe)]">
+                            <span>{r.tool}</span>
+                            <span>{r.status}</span>
+                          </div>
+                          {r.detail && <div className="mt-0.5 text-[var(--ink-muted)]">{r.detail}</div>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
 
                 <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
@@ -1237,9 +1334,9 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           Export care plan via Composio v3
                         </h2>
                         <p className="mt-1 text-[0.88rem] text-[var(--ink-muted)]">
-                          Live one-click calendar, Notion, and email dispatch is coming soon.
-                          Clinician emails default to skeleton-only metrics without raw home
-                          background video.
+                          Use Demo Workspace for instant runtime receipts without personal OAuth,
+                          or connect your own accounts. Clinician emails default to skeleton-only
+                          metrics without raw home background video.
                         </p>
                       </div>
 
@@ -1252,7 +1349,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                             key={mode.id}
                             type="button"
                             onClick={() => setCareMode(mode.id)}
-                            className="min-h-[40px] cursor-pointer rounded-[2px] text-[0.84rem] font-bold"
+                            className="min-h-[44px] cursor-pointer rounded-[2px] text-[0.84rem] font-bold"
                             style={{
                               backgroundColor: careMode === mode.id ? "var(--plate-bg)" : "transparent",
                               color: careMode === mode.id ? "var(--ink-primary)" : "var(--ink-muted)",
@@ -1263,27 +1360,174 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         ))}
                       </div>
 
+                      {careMode === "user_oauth" && (
+                        <div
+                          className="rounded-[3px] border bg-[var(--board-bg)] p-3.5"
+                          style={{ borderColor: "var(--rule-hairline)" }}
+                        >
+                          <p className="text-[0.82rem] font-bold text-[var(--ink-primary)]">
+                            Link your accounts (user-scoped OAuth)
+                          </p>
+                          <div className="mt-2.5 flex flex-wrap gap-2">
+                            {(
+                              [
+                                { toolkit: "googlecalendar" as const, label: "Connect Google Calendar" },
+                                { toolkit: "notion" as const, label: "Connect Notion" },
+                                { toolkit: "gmail" as const, label: "Connect Gmail" },
+                              ] as const
+                            ).map((item) => (
+                              <button
+                                key={item.toolkit}
+                                type="button"
+                                onClick={() => handleAuthorizeToolkit(item.toolkit)}
+                                className="min-h-[44px] cursor-pointer rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--status-active)] hover:bg-[var(--status-active-tint)]"
+                                style={{ borderColor: "var(--status-active)" }}
+                              >
+                                {item.label}
+                              </button>
+                            ))}
+                          </div>
+                          {oauthLink && (
+                            <div
+                              data-testid="oauth-redirect-card"
+                              role="status"
+                              className="font-mono-tabular mt-3 rounded-[3px] border bg-[var(--plate-bg)] p-2.5 text-[0.75rem]"
+                              style={{ borderColor: "var(--status-active)" }}
+                            >
+                              <p className="font-semibold text-[var(--ink-primary)]">
+                                {oauthLink.toolkit} link ready
+                                {oauthLink.isDemoPreview ? " (demo preview)" : ""}
+                              </p>
+                              <a
+                                href={oauthLink.redirectUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-0.5 block break-all text-[var(--status-active)] underline"
+                              >
+                                {oauthLink.redirectUrl}
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 text-[0.84rem] text-[var(--ink-primary)]">
+                        <input
+                          id="skeleton-only-toggle"
+                          type="checkbox"
+                          checked={skeletonOnly}
+                          onChange={(e) => setSkeletonOnly(e.target.checked)}
+                          className="mt-0.5 h-5 w-5 accent-[#116149]"
+                        />
+                        <span>
+                          Skeleton-only clinician email (excludes raw home background video)
+                        </span>
+                      </label>
+
+                      <button
+                        type="button"
+                        disabled={careBusy}
+                        onClick={() =>
+                          handleRunCareActions([
+                            "calendar_schedule",
+                            "notion_log",
+                            "gmail_report",
+                          ])
+                        }
+                        className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-4 text-[0.9rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {careBusy ? "Dispatching care actions..." : "Run all 3 care actions"}
+                      </button>
+
                       <div className="space-y-2.5">
                         {[
-                          { icon: Calendar, label: "Schedule daily reminders (Google Calendar)" },
-                          { icon: FileText, label: "Log ROM recovery tracker (Notion)" },
-                          { icon: Mail, label: "Email skeleton-only clinician report (Gmail)" },
-                        ].map((action) => (
-                          <div
-                            key={action.label}
-                            className="flex min-h-[48px] items-center justify-between gap-3 rounded-[3px] border bg-[var(--plate-bg)] px-3.5 py-2.5 text-[0.88rem]"
+                          {
+                            action: "calendar_schedule" as const,
+                            icon: Calendar,
+                            label: "Schedule daily reminders (Google Calendar)",
+                          },
+                          {
+                            action: "notion_log" as const,
+                            icon: FileText,
+                            label: "Log ROM recovery tracker (Notion)",
+                          },
+                          {
+                            action: "gmail_report" as const,
+                            icon: Mail,
+                            label: "Email skeleton-only clinician report (Gmail)",
+                          },
+                        ].map((item) => (
+                          <button
+                            key={item.action}
+                            type="button"
+                            disabled={careBusy}
+                            onClick={() => handleRunCareActions([item.action])}
+                            className="flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 rounded-[3px] border bg-[var(--plate-bg)] px-3.5 py-2.5 text-left text-[0.86rem] transition-colors duration-150 hover:bg-[var(--tray-bg)] disabled:cursor-not-allowed disabled:opacity-50"
                             style={{ borderColor: "var(--rule-hairline)" }}
                           >
                             <span className="inline-flex items-center gap-2 font-bold text-[var(--ink-primary)]">
-                              <action.icon className="h-4 w-4 text-[var(--status-active)]" strokeWidth={1.75} />
-                              {action.label}
+                              <item.icon className="h-4 w-4 text-[var(--status-active)]" strokeWidth={1.75} />
+                              {item.label}
                             </span>
-                            <span className="font-mono-tabular whitespace-nowrap text-[0.75rem] text-[var(--ink-muted)]">
-                              Coming soon
+                            <span className="font-mono-tabular whitespace-nowrap text-[0.75rem] font-semibold text-[var(--status-active)]">
+                              Run
                             </span>
-                          </div>
+                          </button>
                         ))}
                       </div>
+
+                      {careError && (
+                        <div
+                          role="alert"
+                          className="rounded-[3px] border-[1.5px] p-3 text-[0.84rem] font-bold"
+                          style={{
+                            borderColor: "var(--status-stop)",
+                            backgroundColor: "var(--status-stop-tint)",
+                            color: "var(--status-stop-ink)",
+                          }}
+                        >
+                          {careError}
+                        </div>
+                      )}
+
+                      {careReceipts.length > 0 && (
+                        <ul
+                          data-testid="care-receipts"
+                          className="font-mono-tabular space-y-2 text-[0.76rem]"
+                        >
+                          {careReceipts.map((r, idx) => (
+                            <li
+                              key={`${r.tool}-${idx}`}
+                              className="rounded-[3px] border bg-[var(--status-safe-tint)] p-3 text-[var(--ink-primary)]"
+                              style={{ borderColor: "var(--status-safe)" }}
+                            >
+                              <div className="flex flex-wrap justify-between gap-2 font-semibold text-[var(--status-safe)]">
+                                <span>{r.tool}</span>
+                                <span>{r.status}</span>
+                              </div>
+                              <div className="mt-0.5 text-[var(--ink-muted)]">
+                                {r.mode}
+                                {r.privacy_mode ? ` · ${r.privacy_mode}` : ""}
+                              </div>
+                              {r.detail && (
+                                <div className="mt-0.5 break-words text-[var(--ink-primary)]">
+                                  {r.detail}
+                                </div>
+                              )}
+                              {r.external_url && (
+                                <a
+                                  href={r.external_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="mt-1 inline-flex items-center gap-1 font-semibold text-[var(--status-active)] underline"
+                                >
+                                  Open receipt <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                                </a>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
 
                       <div className="border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
                         <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">

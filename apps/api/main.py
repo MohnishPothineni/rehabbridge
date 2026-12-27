@@ -21,8 +21,13 @@ from safety_gate import (
     enforce_post_ai_safety,
     evaluate_red_flags,
 )
+from composio_client import RedFlagActionBlockedError, resolve_target_user_id
 from schemas import (
     ClinicalAssessment,
+    ComposioActionRequest,
+    ComposioActionResponse,
+    ComposioAuthorizeRequest,
+    ComposioAuthorizeResponse,
     ComputeTrace,
     DeleteSessionResponse,
     RedFlagIntake,
@@ -597,6 +602,72 @@ def create_app(
             event_stream(),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @api.post("/api/sessions/{session_id}/actions/composio", response_model=ComposioActionResponse)
+    async def run_composio_actions(
+        session_id: str, req: ComposioActionRequest
+    ) -> ComposioActionResponse:
+        if not req.actions:
+            raise HTTPException(
+                status_code=422,
+                detail="Select at least one care action to execute.",
+            )
+        detail = REFERENCE_CASES.get(session_id) or store.get_session(session_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+
+        try:
+            receipts = await ports.composio.execute_care_actions(detail=detail, req=req)
+        except RedFlagActionBlockedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+        user_id = resolve_target_user_id(session_id, req.mode)
+        if not detail.is_reference_case:
+            meta = store.get_session_meta(session_id)
+            if meta is not None:
+                latest_detail: SessionDetail = meta["detail"]
+                updated_trace = latest_detail.trace.model_copy(
+                    update={"composio": [*latest_detail.trace.composio, *receipts]}
+                )
+                updated_detail = latest_detail.model_copy(update={"trace": updated_trace})
+                events = list(meta["stage_events"])
+                events.append(
+                    {
+                        "stage": "composio_action",
+                        "status": "ok",
+                        "detail": f"Executed {len(receipts)} Composio action(s) ({req.mode})",
+                        "ts": utc_now_iso(),
+                    }
+                )
+                store.save_session(
+                    detail=updated_detail,
+                    status=meta["status"],
+                    stage_events=events,
+                    nebius_job_id=meta["nebius_job_id"],
+                )
+
+        return ComposioActionResponse(
+            session_id=session_id,
+            mode=req.mode,
+            user_id=user_id,
+            receipts=receipts,
+        )
+
+    @api.post(
+        "/api/sessions/{session_id}/actions/composio/authorize",
+        response_model=ComposioAuthorizeResponse,
+    )
+    async def authorize_composio(
+        session_id: str, req: ComposioAuthorizeRequest
+    ) -> ComposioAuthorizeResponse:
+        detail = REFERENCE_CASES.get(session_id) or store.get_session(session_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+        return await ports.composio.authorize_toolkit(
+            session_id=session_id,
+            toolkit=req.toolkit,
+            callback_url=req.callback_url,
         )
 
     @api.delete("/api/sessions/{session_id}", response_model=DeleteSessionResponse)

@@ -4,8 +4,19 @@ from dataclasses import dataclass
 from typing import Any, Callable, Protocol, Sequence
 
 from compute import ComputeJobResult, build_default_compute_adapter
+from composio_client import build_default_composio_adapter
 from safety_gate import SafetyGateResult
-from schemas import ClinicalCitation, PoseTelemetry, ProtocolId, RedFlagIntake
+from schemas import (
+    ClinicalCitation,
+    ComposioActionRequest,
+    ComposioAuthorizeResponse,
+    ComposioReceipt,
+    ComposioToolkit,
+    PoseTelemetry,
+    ProtocolId,
+    RedFlagIntake,
+    SessionDetail,
+)
 from storage import build_default_storage_adapter
 from tavily_client import TavilyGroundingResult, build_default_tavily_adapter
 from token_factory import (
@@ -69,12 +80,18 @@ class TavilyAdapter(Protocol):
 
 
 class ComposioAdapter(Protocol):
-    def execute_action(self, tool_slug: str, arguments: dict[str, Any], user_id: str) -> dict[str, Any]: ...
+    async def authorize_toolkit(
+        self,
+        session_id: str,
+        toolkit: ComposioToolkit,
+        callback_url: str | None = None,
+    ) -> ComposioAuthorizeResponse: ...
 
-
-class DefaultComposioAdapter:
-    def execute_action(self, tool_slug: str, arguments: dict[str, Any], user_id: str) -> dict[str, Any]:
-        raise NotImplementedError("Dual-mode Composio v3 execution is configured in Ticket 07.")
+    async def execute_care_actions(
+        self,
+        detail: SessionDetail,
+        req: ComposioActionRequest,
+    ) -> list[ComposioReceipt]: ...
 
 
 @dataclass
@@ -93,5 +110,5 @@ class ExternalAdapters:
             compute=build_default_compute_adapter(storage),
             token_factory=build_default_token_factory_adapter(),
             tavily=build_default_tavily_adapter(),
-            composio=DefaultComposioAdapter(),
+            composio=build_default_composio_adapter(),
         )

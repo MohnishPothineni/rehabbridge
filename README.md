@@ -76,6 +76,12 @@ cd apps/api
 .venv/Scripts/python.exe token_factory.py --list-models
 ```
 
+### 5. Composio v3/v3.1 Dual-Mode Care Actions
+
+Uses the modern `composio` SDK (`AsyncComposio` session workflow — never `composio-core`). Without `COMPOSIO_API_KEY`, `apps/api` falls back to `LocalDemoComposioAdapter` with `calendar_id="primary"` and `skeleton_only=True` Gmail privacy defaults.
+
+Set `COMPOSIO_API_KEY`, `COMPOSIO_DEMO_USER_ID`, `COMPOSIO_DEMO_RECIPIENT_EMAIL`, and `COMPOSIO_NOTION_PARENT_PAGE_ID` for live Calendar, Notion, and Gmail execution.
+
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).

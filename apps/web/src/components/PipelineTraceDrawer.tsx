@@ -164,11 +164,38 @@ export function PipelineTraceDrawer({
             {trace.composio.length === 0 ? (
               <p className="mt-2 text-[var(--ink-muted)]">No care actions triggered yet.</p>
             ) : (
-              <ul className="mt-2 space-y-1.5">
-                {trace.composio.map((item) => (
-                  <li key={item.tool} className="flex items-center justify-between gap-3">
-                    <span>{item.tool}</span>
-                    <span className="text-[var(--ink-muted)]">{item.status}</span>
+              <ul className="mt-2 space-y-2">
+                {trace.composio.map((item, idx) => (
+                  <li
+                    key={`${item.tool}-${idx}`}
+                    className="rounded-[3px] border bg-[var(--plate-bg)] p-2.5"
+                    style={{ borderColor: "var(--rule-hairline)" }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold">{item.tool}</span>
+                      <span className="text-[var(--ink-muted)]">{item.status}</span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2 text-[0.75rem] text-[var(--ink-muted)]">
+                      <span>
+                        {item.mode}
+                        {item.privacy_mode ? ` · ${item.privacy_mode}` : ""}
+                      </span>
+                      {item.external_url && (
+                        <a
+                          href={item.external_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-[var(--status-active)] hover:underline"
+                        >
+                          Open
+                        </a>
+                      )}
+                    </div>
+                    {item.detail && (
+                      <div className="mt-0.5 break-words text-[0.75rem] text-[var(--ink-muted)]">
+                        {item.detail}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

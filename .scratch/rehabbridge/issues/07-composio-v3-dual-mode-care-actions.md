@@ -4,10 +4,10 @@
 
 **Blocked by:** 06: Direct Nebius Token Factory (Nemotron-3.5-Super-VL + Lightning) & 2-Stage Tavily Grounding
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Demo Care Workspace triggers real runtime Calendar, Notion, and Gmail actions in 1 click without requiring judge OAuth.
-- [ ] Patient OAuth linking returns valid authorization redirect URLs and scopes execution strictly to the linked user session.
-- [ ] Google Calendar creation always targets `"primary"` and Notion slug is confirmed against the live session tool schema.
-- [ ] Clinician Gmail exports default to skeleton-only metrics/charts without raw background video.
-- [ ] Seam tests verify dual-mode dispatch, red-flag referral-only action filtering, and receipt recording in `PipelineTrace`.
+- [x] Demo Care Workspace triggers real runtime Calendar, Notion, and Gmail actions in 1 click without requiring judge OAuth.
+- [x] Patient OAuth linking returns valid authorization redirect URLs and scopes execution strictly to the linked user session.
+- [x] Google Calendar creation always targets `"primary"` and Notion slug is confirmed against the live session tool schema.
+- [x] Clinician Gmail exports default to skeleton-only metrics/charts without raw background video.
+- [x] Seam tests verify dual-mode dispatch, red-flag referral-only action filtering, and receipt recording in `PipelineTrace`.

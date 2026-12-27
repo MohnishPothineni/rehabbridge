@@ -169,6 +169,8 @@ class ComposioReceipt(BaseModel):
     mode: str
     status: str
     external_url: Optional[str] = None
+    detail: Optional[str] = None
+    privacy_mode: Optional[str] = None
 
 
 class PipelineTrace(BaseModel):
@@ -231,3 +233,41 @@ class DeleteSessionResponse(BaseModel):
     session_id: str
     deleted: bool
     deleted_objects: int
+
+
+CareActionType = Literal[
+    "calendar_schedule",
+    "notion_log",
+    "gmail_report",
+    "clinician_booking",
+    "clinician_referral_email",
+]
+CareActionMode = Literal["demo_workspace", "user_oauth"]
+ComposioToolkit = Literal["googlecalendar", "notion", "gmail"]
+
+
+class ComposioActionRequest(BaseModel):
+    actions: list[CareActionType]
+    mode: CareActionMode = "demo_workspace"
+    skeleton_only: bool = True
+    recipient_email: Optional[str] = None
+
+
+class ComposioActionResponse(BaseModel):
+    session_id: str
+    mode: CareActionMode
+    user_id: str
+    receipts: list[ComposioReceipt]
+
+
+class ComposioAuthorizeRequest(BaseModel):
+    toolkit: ComposioToolkit
+    callback_url: Optional[str] = None
+
+
+class ComposioAuthorizeResponse(BaseModel):
+    session_id: str
+    toolkit: ComposioToolkit
+    user_id: str
+    redirect_url: str
+    is_demo_preview: bool = False

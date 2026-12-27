@@ -1,5 +1,9 @@
 import { FALLBACK_CASES, FALLBACK_CASE_SUMMARIES } from "./fallback-cases";
 import type {
+  ComposioActionRequest,
+  ComposioActionResponse,
+  ComposioAuthorizeRequest,
+  ComposioAuthorizeResponse,
   DeleteSessionResponse,
   RedFlagIntake,
   ReferenceCaseSummary,
@@ -145,4 +149,54 @@ export async function startSessionAnalysis(
 
 export function getSessionEventsUrl(sessionId: string): string {
   return `${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/events`;
+}
+
+export async function executeComposioActions(
+  sessionId: string,
+  req: ComposioActionRequest,
+): Promise<ComposioActionResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/actions/composio`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req),
+    },
+  );
+  if (!res.ok) {
+    let message = `Care action failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as ComposioActionResponse;
+}
+
+export async function authorizeComposioToolkit(
+  sessionId: string,
+  req: ComposioAuthorizeRequest,
+): Promise<ComposioAuthorizeResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/actions/composio/authorize`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req),
+    },
+  );
+  if (!res.ok) {
+    let message = `OAuth linking failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as ComposioAuthorizeResponse;
 }
