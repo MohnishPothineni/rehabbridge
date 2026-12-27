@@ -1,0 +1,627 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  AlertOctagon,
+  Calendar,
+  ChevronLeft,
+  ExternalLink,
+  FileText,
+  Layers,
+  Mail,
+  Pause,
+  Play,
+  ShieldAlert,
+  Trash2,
+} from "lucide-react";
+import { useAccessibility } from "./AccessibilityProvider";
+import { AngleTraceChart } from "./AngleTraceChart";
+import { BoardHeader } from "./BoardHeader";
+import { GoniometerCanvas } from "./GoniometerCanvas";
+import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
+import type { SessionDetail } from "@/lib/types";
+
+interface SessionStudioProps {
+  session: SessionDetail;
+  dataSource: "api" | "bundled_fallback";
+}
+
+type DossierTab = "summary" | "evidence" | "care";
+
+export function SessionStudio({ session, dataSource }: SessionStudioProps) {
+  const { language } = useAccessibility();
+  const [traceOpen, setTraceOpen] = useState(false);
+  const [tab, setTab] = useState<DossierTab>("summary");
+  const [careMode, setCareMode] = useState<"demo_workspace" | "user_oauth">("demo_workspace");
+
+  const frames = session.telemetry.frames;
+  const duration = session.telemetry.duration_sec;
+  const isStop = session.assessment.red_flag_override;
+
+  const [currentTime, setCurrentTime] = useState(
+    session.telemetry.metrics.rep_peaks_sec[1] ??
+      session.telemetry.metrics.rep_peaks_sec[0] ??
+      session.telemetry.flagged_events[0]?.timestamp_sec ??
+      0,
+  );
+  const [playing, setPlaying] = useState(false);
+  const [showGoniometer, setShowGoniometer] = useState(true);
+  const [showLandmarks, setShowLandmarks] = useState(true);
+  const [showRefBand, setShowRefBand] = useState(true);
+
+  useEffect(() => {
+    if (!playing || duration <= 0) return;
+    let rafId = 0;
+    let lastTs = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - lastTs) / 1000;
+      lastTs = now;
+      setCurrentTime((prev) => {
+        const next = prev + dt;
+        return next >= duration ? 0 : next;
+      });
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [playing, duration]);
+
+  useEffect(() => {
+    if (isStop || duration <= 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.key === "ArrowRight") {
+        setCurrentTime((t) => Math.min(duration, Math.round((t + 0.25) * 100) / 100));
+      } else if (e.key === "ArrowLeft") {
+        setCurrentTime((t) => Math.max(0, Math.round((t - 0.25) * 100) / 100));
+      } else if (e.key.toLowerCase() === "j" || e.key.toLowerCase() === "k") {
+        const events = session.telemetry.flagged_events;
+        if (events.length === 0) return;
+        const nextIdx =
+          e.key.toLowerCase() === "j"
+            ? events.findIndex((ev) => ev.timestamp_sec > currentTime + 0.1)
+            : [...events].reverse().findIndex((ev) => ev.timestamp_sec < currentTime - 0.1);
+        if (nextIdx >= 0) {
+          const target =
+            e.key.toLowerCase() === "j" ? events[nextIdx] : events[events.length - 1 - nextIdx];
+          setCurrentTime(target.timestamp_sec);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [currentTime, duration, isStop, session.telemetry.flagged_events]);
+
+  const currentFrame =
+    frames.length > 0
+      ? frames.reduce((closest, candidate) =>
+          Math.abs(candidate.t - currentTime) < Math.abs(closest.t - currentTime)
+            ? candidate
+            : closest,
+        )
+      : null;
+
+  const localizedSummary =
+    session.assessment.translations[language] || session.assessment.plain_language_summary;
+
+  return (
+    <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">
+      <BoardHeader
+        activeStation={isStop ? 1 : 4}
+        stopTriggered={isStop}
+        onOpenTrace={() => setTraceOpen(true)}
+        traceOpen={traceOpen}
+      />
+
+      <main className="mx-auto max-w-[1400px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4" style={{ borderColor: "var(--rule-hairline)" }}>
+          <div>
+            <Link
+              href="/"
+              className="inline-flex min-h-[36px] items-center gap-1 text-[0.86rem] font-bold text-[var(--status-active)] no-underline hover:underline"
+            >
+              <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+              Back to triage board
+            </Link>
+            <h1 className="font-display mt-1 text-[clamp(1.6rem,2.6vw,2.2rem)] font-bold tracking-[-0.025em] text-[var(--ink-primary)]">
+              {session.case_code} — {session.title}
+            </h1>
+            <p className="font-mono-tabular mt-0.5 text-[0.78rem] text-[var(--ink-muted)]">
+              {session.protocol_name} ·{" "}
+              {session.is_synthetic_demo ? "Synthetic demo fixture" : "Live Nebius session"}
+              {isStop
+                ? " · Video upload halted"
+                : ` · Error band ±${session.telemetry.quality.estimated_error_deg.toFixed(0)}°`}
+            </p>
+          </div>
+          <span
+            className="font-mono-tabular rounded-[2px] border px-3 py-1.5 text-[0.78rem] font-semibold"
+            style={{
+              backgroundColor: isStop
+                ? "var(--status-stop-tint)"
+                : session.assessment.safety_status === "caution"
+                  ? "var(--status-drift-tint)"
+                  : "var(--status-safe-tint)",
+              borderColor: isStop
+                ? "var(--status-stop)"
+                : session.assessment.safety_status === "caution"
+                  ? "var(--status-drift)"
+                  : "var(--status-safe)",
+              color: isStop
+                ? "var(--status-stop-ink)"
+                : session.assessment.safety_status === "caution"
+                  ? "var(--status-drift-ink)"
+                  : "var(--status-safe)",
+            }}
+          >
+            {isStop ? "SAFETY STOP" : session.assessment.safety_status.toUpperCase()}
+          </span>
+        </div>
+
+        <div className="mt-5 grid gap-7 lg:grid-cols-12">
+          {/* LEFT STAGE (60%): Digital Goniometer + timeline + synced chart */}
+          <section className="space-y-4 lg:col-span-7">
+            {isStop ? (
+              <div
+                className="rounded-[4px] border-[1.5px] p-8"
+                style={{
+                  borderColor: "var(--status-stop)",
+                  backgroundColor: "var(--status-stop-tint)",
+                  color: "var(--status-stop-ink)",
+                }}
+              >
+                <AlertOctagon className="h-9 w-9" strokeWidth={1.75} />
+                <h2 className="font-display mt-4 text-[1.8rem] font-bold leading-tight">
+                  Movement recording halted before GPU analysis
+                </h2>
+                <p className="mt-3 max-w-[54ch] text-[1rem] leading-relaxed [text-wrap:pretty]">
+                  The deterministic safety check stopped this session because of acute symptoms.
+                  No video was uploaded to Nebius Object Storage, and 0 GPU seconds were billed.
+                </p>
+                <ul className="mt-5 list-disc space-y-2 border-t pl-5 pt-4 text-[0.92rem]" style={{ borderColor: "rgba(201,29,29,0.28)" }}>
+                  {session.assessment.triggered_flags.map((flag) => (
+                    <li key={flag} className="font-bold">
+                      {flag}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <>
+                <GoniometerCanvas
+                  protocolId={session.telemetry.protocol_id}
+                  frame={currentFrame}
+                  metrics={session.telemetry.metrics}
+                  estimatedErrorDeg={session.telemetry.quality.estimated_error_deg}
+                  showGoniometer={showGoniometer}
+                  showLandmarks={showLandmarks}
+                  showRefBand={showRefBand}
+                />
+
+                {/* Playback & layer controls */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPlaying((p) => !p)}
+                    className="inline-flex min-h-[44px] min-w-[96px] cursor-pointer items-center justify-center gap-1.5 rounded-[3px] bg-[var(--status-active)] px-3.5 text-[0.88rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
+                  >
+                    {playing ? <Pause className="h-4 w-4" strokeWidth={2} /> : <Play className="h-4 w-4" strokeWidth={2} />}
+                    <span>{playing ? "Pause" : "Play"}</span>
+                  </button>
+                  <span className="font-mono-tabular text-[0.86rem] font-semibold text-[var(--ink-primary)]">
+                    {currentTime.toFixed(1)}s / {duration.toFixed(1)}s
+                  </span>
+                  <input
+                    aria-label="Playback timeline"
+                    type="range"
+                    min={0}
+                    max={duration}
+                    step={0.1}
+                    value={currentTime}
+                    onChange={(e) => {
+                      setPlaying(false);
+                      setCurrentTime(Number(e.target.value));
+                    }}
+                    className="board-range flex-1"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="mr-1 inline-flex items-center gap-1 text-[0.78rem] font-semibold text-[var(--ink-muted)]">
+                    <Layers className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    Layers:
+                  </span>
+                  {[
+                    { label: "Goniometer", active: showGoniometer, toggle: () => setShowGoniometer((v) => !v) },
+                    { label: "Landmarks", active: showLandmarks, toggle: () => setShowLandmarks((v) => !v) },
+                    { label: "Ref Band", active: showRefBand, toggle: () => setShowRefBand((v) => !v) },
+                  ].map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      aria-pressed={item.active}
+                      onClick={item.toggle}
+                      className="min-h-[40px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
+                      style={{
+                        borderColor: item.active ? "var(--status-active)" : "var(--rule-hairline)",
+                        backgroundColor: item.active ? "var(--status-active-tint)" : "var(--plate-bg)",
+                        color: item.active ? "var(--status-active)" : "var(--ink-muted)",
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                  <span className="font-mono-tabular ml-auto hidden text-[0.75rem] text-[var(--ink-muted)] sm:inline">
+                    Keys: Space · ←/→ · J/K
+                  </span>
+                </div>
+
+                {/* Clickable deviation timeline markers */}
+                {session.telemetry.flagged_events.length > 0 && (
+                  <div className="border-t pt-3" style={{ borderColor: "var(--rule-hairline)" }}>
+                    <div className="mb-2 text-[0.78rem] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                      Flagged moments (click to jump)
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {session.telemetry.flagged_events.map((ev) => (
+                        <button
+                          key={ev.code}
+                          type="button"
+                          onClick={() => {
+                            setPlaying(false);
+                            setCurrentTime(ev.timestamp_sec);
+                          }}
+                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[3px] border px-3 text-[0.84rem] font-bold"
+                          style={{
+                            borderColor: "var(--status-drift)",
+                            backgroundColor: "var(--status-drift-tint)",
+                            color: "var(--status-drift-ink)",
+                          }}
+                        >
+                          <span className="font-mono-tabular">{ev.timestamp_sec.toFixed(1)}s</span>
+                          <span>{ev.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <AngleTraceChart
+                  protocolId={session.telemetry.protocol_id}
+                  frames={frames}
+                  metrics={session.telemetry.metrics}
+                  durationSec={duration}
+                  currentTime={currentTime}
+                  flaggedEvents={session.telemetry.flagged_events}
+                  onSeek={(t) => {
+                    setPlaying(false);
+                    setCurrentTime(t);
+                  }}
+                />
+              </>
+            )}
+
+            {/* Privacy purge bar */}
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-[0.84rem] text-[var(--ink-muted)]"
+              style={{ borderColor: "var(--rule-hairline)" }}
+            >
+              <span>
+                {session.is_reference_case
+                  ? "Protected reference case — read-only so every judge sees it."
+                  : "Uploaded clips auto-expire from Nebius Object Storage after 24 hours."}
+              </span>
+              <button
+                type="button"
+                disabled={session.is_reference_case}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[3px] border px-3 text-[0.82rem] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                style={{
+                  borderColor: "var(--status-stop)",
+                  color: "var(--status-stop-ink)",
+                  backgroundColor: "var(--plate-bg)",
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Delete My Video & Data Now
+              </button>
+            </div>
+          </section>
+
+          {/* RIGHT DOSSIER (40%): Clinical assessment sheet or stop card */}
+          <aside className="lg:col-span-5">
+            {isStop ? (
+              <div
+                className="rounded-[4px] border-[1.5px] p-6"
+                style={{
+                  borderColor: "var(--status-stop)",
+                  backgroundColor: "var(--plate-bg)",
+                }}
+              >
+                <div className="flex items-center gap-2 text-[var(--status-stop-ink)]">
+                  <ShieldAlert className="h-5 w-5" strokeWidth={2} />
+                  <h2 className="font-display text-[1.25rem] font-bold">
+                    {session.assessment.headline}
+                  </h2>
+                </div>
+                <p
+                  dir={language === "ar" ? "rtl" : "ltr"}
+                  className="mt-3 text-[0.96rem] leading-[1.6] text-[var(--ink-primary)]"
+                >
+                  {localizedSummary}
+                </p>
+
+                <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
+                  <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                    Verified urgent guidance
+                  </h3>
+                  <ul className="mt-2.5 space-y-3">
+                    {session.assessment.citations.map((cit) => (
+                      <li key={cit.id} className="text-[0.88rem]">
+                        <a
+                          href={cit.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-bold text-[var(--status-active)] hover:underline"
+                        >
+                          <span>{cit.title}</span>
+                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </a>
+                        <p className="mt-0.5 text-[var(--ink-muted)]">
+                          [{cit.domain}] {cit.extracted_snippet}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
+                  <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                    Questions to bring to your clinician
+                  </h3>
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[0.9rem]">
+                    {session.assessment.clinician_questions.map((q) => (
+                      <li key={q}>{q}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div
+                  role="tablist"
+                  aria-label="Clinical assessment sections"
+                  className="grid grid-cols-3 border-b-[1.5px]"
+                  style={{ borderColor: "var(--rule-strong)" }}
+                >
+                  {[
+                    { id: "summary" as const, label: "Summary" },
+                    { id: "evidence" as const, label: "Evidence" },
+                    { id: "care" as const, label: "Care Plan" },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === item.id}
+                      onClick={() => setTab(item.id)}
+                      className="min-h-[48px] cursor-pointer border-b-2 text-[0.9rem] font-bold transition-colors duration-150"
+                      style={{
+                        borderColor: tab === item.id ? "var(--status-active)" : "transparent",
+                        color: tab === item.id ? "var(--status-active)" : "var(--ink-muted)",
+                        backgroundColor: tab === item.id ? "var(--plate-bg)" : "transparent",
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-4 space-y-4">
+                  {tab === "summary" && (
+                    <>
+                      <div>
+                        <h2 className="font-display text-[1.32rem] font-bold leading-snug text-[var(--ink-primary)]">
+                          {session.assessment.headline}
+                        </h2>
+                        <p
+                          dir={language === "ar" ? "rtl" : "ltr"}
+                          className="mt-2 text-[0.95rem] leading-[1.56] text-[var(--ink-muted)] [text-wrap:pretty]"
+                        >
+                          {localizedSummary}
+                        </p>
+                      </div>
+
+                      <dl className="border-t-[1.5px] text-[0.88rem]" style={{ borderColor: "var(--rule-strong)" }}>
+                        {[
+                          [session.telemetry.metrics.left_label, `${session.telemetry.metrics.left_peak_rom_deg.toFixed(1)}°`],
+                          [session.telemetry.metrics.right_label, `${session.telemetry.metrics.right_peak_rom_deg.toFixed(1)}°`],
+                          ["L/R asymmetry delta", `Δ ${session.telemetry.metrics.asymmetry_delta_deg.toFixed(1)}°`],
+                          ["Est. optical error", `±${session.telemetry.quality.estimated_error_deg.toFixed(1)}°`],
+                          ["Mean keypoint confidence", `${session.telemetry.quality.mean_confidence.toFixed(2)}`],
+                          [session.telemetry.metrics.max_deviation_label, `${session.telemetry.metrics.max_deviation_value.toFixed(1)}`],
+                        ].map(([k, v]) => (
+                          <div
+                            key={k}
+                            className="flex items-center justify-between border-b py-2"
+                            style={{ borderColor: "var(--rule-hairline)" }}
+                          >
+                            <dt className="text-[var(--ink-muted)]">{k}</dt>
+                            <dd className="font-mono-tabular font-semibold text-[var(--ink-primary)]">{v}</dd>
+                          </div>
+                        ))}
+                      </dl>
+
+                      {session.assessment.environment_hazards.length > 0 && (
+                        <div>
+                          <h3 className="text-[0.8rem] font-bold uppercase tracking-[0.04em] text-[var(--status-drift-ink)]">
+                            Room & fall-risk cues (visual review)
+                          </h3>
+                          <ul className="mt-2.5 space-y-2.5">
+                            {session.assessment.environment_hazards.map((hz) => (
+                              <li
+                                key={hz.keyframe_id}
+                                className="rounded-[3px] border p-3 text-[0.88rem]"
+                                style={{
+                                  borderColor: "var(--status-drift)",
+                                  backgroundColor: "var(--status-drift-tint)",
+                                }}
+                              >
+                                <p className="font-bold text-[var(--ink-primary)]">{hz.hazard}</p>
+                                <p className="mt-0.5 text-[var(--status-drift-ink)]">{hz.recommendation}</p>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {tab === "evidence" && (
+                    <div className="space-y-6">
+                      <div>
+                        <h2 className="font-display text-[1.2rem] font-bold">
+                          Recommended low-risk drills
+                        </h2>
+                        <ul className="mt-3 divide-y border-y" style={{ borderColor: "var(--rule-hairline)" }}>
+                          {session.assessment.drills.map((drill) => (
+                            <li key={drill.title} className="py-3.5">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <h3 className="font-bold text-[var(--ink-primary)]">{drill.title}</h3>
+                                <span className="font-mono-tabular text-[0.75rem] font-semibold text-[var(--status-active)]">
+                                  [{drill.citation_id}]
+                                </span>
+                              </div>
+                              <p className="font-mono-tabular mt-0.5 text-[0.8rem] text-[var(--status-safe)]">
+                                {drill.dosage}
+                              </p>
+                              <p className="mt-1 text-[0.88rem] text-[var(--ink-muted)]">{drill.cue}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h2 className="font-display text-[1.2rem] font-bold">
+                          Public-health sources (Tavily domain-locked)
+                        </h2>
+                        <ul className="mt-3 space-y-3">
+                          {session.assessment.citations.map((cit) => (
+                            <li
+                              key={cit.id}
+                              className="rounded-[3px] border bg-[var(--plate-bg)] p-3.5 text-[0.88rem]"
+                              style={{ borderColor: "var(--rule-hairline)" }}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono-tabular text-[0.75rem] font-semibold text-[var(--ink-muted)]">
+                                  {cit.id} · {cit.domain}
+                                </span>
+                                <a
+                                  href={cit.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 font-bold text-[var(--status-active)] hover:underline"
+                                >
+                                  Open <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                </a>
+                              </div>
+                              <p className="mt-1 font-bold text-[var(--ink-primary)]">{cit.title}</p>
+                              <p className="mt-1 italic text-[var(--ink-muted)]">“{cit.extracted_snippet}”</p>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
+                  {tab === "care" && (
+                    <div className="space-y-5">
+                      <div>
+                        <h2 className="font-display text-[1.2rem] font-bold">
+                          Export care plan via Composio v3
+                        </h2>
+                        <p className="mt-1 text-[0.88rem] text-[var(--ink-muted)]">
+                          Live one-click calendar, Notion, and email dispatch is coming soon.
+                          Clinician emails default to skeleton-only metrics without raw home
+                          background video.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 rounded-[3px] border bg-[var(--tray-bg)] p-1" style={{ borderColor: "var(--rule-hairline)" }}>
+                        {[
+                          { id: "demo_workspace" as const, label: "Demo Workspace" },
+                          { id: "user_oauth" as const, label: "My OAuth" },
+                        ].map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => setCareMode(mode.id)}
+                            className="min-h-[40px] cursor-pointer rounded-[2px] text-[0.84rem] font-bold"
+                            style={{
+                              backgroundColor: careMode === mode.id ? "var(--plate-bg)" : "transparent",
+                              color: careMode === mode.id ? "var(--ink-primary)" : "var(--ink-muted)",
+                            }}
+                          >
+                            {mode.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {[
+                          { icon: Calendar, label: "Schedule daily reminders (Google Calendar)" },
+                          { icon: FileText, label: "Log ROM recovery tracker (Notion)" },
+                          { icon: Mail, label: "Email skeleton-only clinician report (Gmail)" },
+                        ].map((action) => (
+                          <div
+                            key={action.label}
+                            className="flex min-h-[48px] items-center justify-between gap-3 rounded-[3px] border bg-[var(--plate-bg)] px-3.5 py-2.5 text-[0.88rem]"
+                            style={{ borderColor: "var(--rule-hairline)" }}
+                          >
+                            <span className="inline-flex items-center gap-2 font-bold text-[var(--ink-primary)]">
+                              <action.icon className="h-4 w-4 text-[var(--status-active)]" strokeWidth={1.75} />
+                              {action.label}
+                            </span>
+                            <span className="font-mono-tabular whitespace-nowrap text-[0.75rem] text-[var(--ink-muted)]">
+                              Coming soon
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
+                        <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                          Questions for your physical therapist
+                        </h3>
+                        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[0.9rem] text-[var(--ink-primary)]">
+                          {session.assessment.clinician_questions.map((q) => (
+                            <li key={q}>{q}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
+                  <p className="border-t pt-4 text-[0.78rem] text-[var(--ink-muted)]" style={{ borderColor: "var(--rule-hairline)" }}>
+                    {session.assessment.disclaimer}
+                  </p>
+                </div>
+              </div>
+            )}
+          </aside>
+        </div>
+      </main>
+
+      <PipelineTraceDrawer
+        open={traceOpen}
+        onClose={() => setTraceOpen(false)}
+        trace={session.trace}
+        dataSource={dataSource}
+      />
+    </div>
+  );
+}

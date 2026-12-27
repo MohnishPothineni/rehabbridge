@@ -1,0 +1,559 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T04:45:37Z",
+  "title": "Design System: RehabBridge",
+  "extensions": {
+    "colorMeta": {
+      "board-bg": {
+        "role": "neutral",
+        "displayName": "Board Background (--board-bg)",
+        "canonical": "oklch(97.9% 0 0)",
+        "tonalRamp": [
+          "#0D0D0E",
+          "#28292A",
+          "#474849",
+          "#68696B",
+          "#8B8C8E",
+          "#B0B1B2",
+          "#D4D4D5",
+          "#EEEEEF"
+        ]
+      },
+      "plate-bg": {
+        "role": "neutral",
+        "displayName": "Plate Background (--plate-bg)",
+        "canonical": "oklch(100.0% 0 0)",
+        "tonalRamp": [
+          "#0D0D0D",
+          "#292929",
+          "#484848",
+          "#696969",
+          "#8C8C8C",
+          "#B1B1B1",
+          "#D4D4D4",
+          "#EEEEEE"
+        ]
+      },
+      "tray-bg": {
+        "role": "neutral",
+        "displayName": "Tray Background (--tray-bg)",
+        "canonical": "oklch(95.1% 0.007 260.7)",
+        "tonalRamp": [
+          "#0D0D0E",
+          "#27292B",
+          "#46484B",
+          "#66696D",
+          "#8A8C90",
+          "#AFB1B4",
+          "#D3D4D6",
+          "#EEEEEF"
+        ]
+      },
+      "stage-bg": {
+        "role": "neutral",
+        "displayName": "Goniometer Stage Background",
+        "canonical": "oklch(98.5% 0 0)",
+        "tonalRamp": [
+          "#0D0D0E",
+          "#28292A",
+          "#474849",
+          "#68696B",
+          "#8B8C8E",
+          "#B0B1B2",
+          "#D4D4D5",
+          "#EEEEEF"
+        ]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Jet Ink Primary (--ink-primary)",
+        "canonical": "oklch(18.9% 0.010 248.4)",
+        "tonalRamp": [
+          "#0C0D0F",
+          "#26292C",
+          "#44484C",
+          "#646A6F",
+          "#888D92",
+          "#AEB1B5",
+          "#D2D4D7",
+          "#EDEEF0"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Muted Slate (--ink-muted)",
+        "canonical": "oklch(44.6% 0.026 256.8)",
+        "tonalRamp": [
+          "#0B0D12",
+          "#242931",
+          "#404854",
+          "#5F6A78",
+          "#838D9B",
+          "#AAB2BD",
+          "#D0D5DC",
+          "#ECEFF2"
+        ]
+      },
+      "ink-tray-muted": {
+        "role": "neutral",
+        "displayName": "Tray Slate (--ink-tray-muted)",
+        "canonical": "oklch(37.3% 0.031 259.7)",
+        "tonalRamp": [
+          "#0A0D12",
+          "#232933",
+          "#3F4857",
+          "#5F6A7B",
+          "#828D9E",
+          "#A9B2BF",
+          "#CFD5DD",
+          "#ECEFF3"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Strong Rule (--rule-strong)",
+        "canonical": "oklch(18.9% 0.010 248.4)",
+        "tonalRamp": [
+          "#0C0D0F",
+          "#26292C",
+          "#44484C",
+          "#646A6F",
+          "#888D92",
+          "#AEB1B5",
+          "#D2D4D7",
+          "#EDEEF0"
+        ]
+      },
+      "rule-hairline": {
+        "role": "neutral",
+        "displayName": "Hairline Rule (--rule-hairline)",
+        "canonical": "oklch(88.9% 0.013 255.5)",
+        "tonalRamp": [
+          "#0C0D0F",
+          "#26292D",
+          "#44484E",
+          "#646970",
+          "#888D93",
+          "#ADB1B7",
+          "#D2D4D8",
+          "#EDEEF0"
+        ]
+      },
+      "grid-line": {
+        "role": "neutral",
+        "displayName": "SVG Calibration Grid Line",
+        "canonical": "oklch(93.3% 0.010 261.8)",
+        "tonalRamp": [
+          "#0C0D0F",
+          "#27292C",
+          "#45484D",
+          "#66696F",
+          "#898C92",
+          "#AEB1B6",
+          "#D3D4D7",
+          "#EDEEF0"
+        ]
+      },
+      "floor-line": {
+        "role": "neutral",
+        "displayName": "SVG Floor Reference Line",
+        "canonical": "oklch(71.8% 0.025 256.1)",
+        "tonalRamp": [
+          "#0B0D11",
+          "#242931",
+          "#404854",
+          "#606A78",
+          "#838D9A",
+          "#AAB2BC",
+          "#D0D5DB",
+          "#ECEFF2"
+        ]
+      },
+      "scrollbar-thumb": {
+        "role": "neutral",
+        "displayName": "Scrollbar Thumb",
+        "canonical": "oklch(71.4% 0.019 261.3)",
+        "tonalRamp": [
+          "#0C0D10",
+          "#25292F",
+          "#434851",
+          "#636974",
+          "#868C97",
+          "#ACB1BA",
+          "#D1D4DA",
+          "#EDEEF1"
+        ]
+      },
+      "status-safe": {
+        "role": "secondary",
+        "displayName": "Alpine Green (--status-safe)",
+        "canonical": "oklch(44.0% 0.084 167.3)",
+        "tonalRamp": [
+          "#00110A",
+          "#033123",
+          "#12543F",
+          "#2F785F",
+          "#5B9B83",
+          "#8DBEA9",
+          "#BFDCCF",
+          "#E3F3EC"
+        ]
+      },
+      "status-safe-tint": {
+        "role": "secondary",
+        "displayName": "Alpine Green Tint (--status-safe-tint)",
+        "canonical": "oklch(95.5% 0.016 172.6)",
+        "tonalRamp": [
+          "#0B0E0D",
+          "#242B28",
+          "#404A47",
+          "#606C68",
+          "#848F8B",
+          "#AAB3B0",
+          "#D0D6D4",
+          "#ECEFEE"
+        ]
+      },
+      "status-active": {
+        "role": "primary",
+        "displayName": "Steel Blue (--status-active)",
+        "canonical": "oklch(44.0% 0.131 258.3)",
+        "tonalRamp": [
+          "#020C22",
+          "#0A2752",
+          "#1B4684",
+          "#3568B3",
+          "#5D8DD5",
+          "#8DB3EB",
+          "#BFD6F9",
+          "#E5EFFF"
+        ]
+      },
+      "status-active-hover": {
+        "role": "primary",
+        "displayName": "Steel Blue Hover (--status-active-hover)",
+        "canonical": "oklch(36.6% 0.107 258.3)",
+        "tonalRamp": [
+          "#030D1E",
+          "#11284B",
+          "#25477A",
+          "#4069A6",
+          "#668DC8",
+          "#94B3E1",
+          "#C3D6F2",
+          "#E5EFFF"
+        ]
+      },
+      "status-active-tint": {
+        "role": "primary",
+        "displayName": "Steel Blue Tint (--status-active-tint)",
+        "canonical": "oklch(95.3% 0.014 258.3)",
+        "tonalRamp": [
+          "#0C0D10",
+          "#26292D",
+          "#44484E",
+          "#646971",
+          "#888C94",
+          "#ADB1B7",
+          "#D2D4D8",
+          "#EDEEF0"
+        ]
+      },
+      "status-drift": {
+        "role": "tertiary",
+        "displayName": "Ochre Drift (--status-drift)",
+        "canonical": "oklch(55.5% 0.146 49.0)",
+        "tonalRamp": [
+          "#1B0700",
+          "#451B00",
+          "#743200",
+          "#A64A00",
+          "#CC703B",
+          "#E69E76",
+          "#F7C9B1",
+          "#FFEADF"
+        ]
+      },
+      "status-drift-ink": {
+        "role": "tertiary",
+        "displayName": "Ochre Drift Ink (--status-drift-ink)",
+        "canonical": "oklch(47.3% 0.125 46.2)",
+        "tonalRamp": [
+          "#1C0600",
+          "#471900",
+          "#753003",
+          "#A14E20",
+          "#C5744D",
+          "#E0A082",
+          "#F3CAB8",
+          "#FFE9E0"
+        ]
+      },
+      "status-drift-tint": {
+        "role": "tertiary",
+        "displayName": "Ochre Drift Tint (--status-drift-tint)",
+        "canonical": "oklch(96.2% 0.058 95.6)",
+        "tonalRamp": [
+          "#100D04",
+          "#2E2912",
+          "#504826",
+          "#736941",
+          "#968C67",
+          "#B9B195",
+          "#D9D4C3",
+          "#F1EFE5"
+        ]
+      },
+      "status-stop": {
+        "role": "stop",
+        "displayName": "Signal Red (--status-stop)",
+        "canonical": "oklch(53.6% 0.204 27.7)",
+        "tonalRamp": [
+          "#230000",
+          "#540002",
+          "#8B0007",
+          "#C31317",
+          "#E85247",
+          "#FF8B7E",
+          "#FFC4BB",
+          "#FFE9E5"
+        ]
+      },
+      "status-stop-ink": {
+        "role": "stop",
+        "displayName": "Signal Red Ink (--status-stop-ink)",
+        "canonical": "oklch(44.4% 0.161 26.9)",
+        "tonalRamp": [
+          "#220101",
+          "#510708",
+          "#831918",
+          "#B33731",
+          "#D76359",
+          "#F0948A",
+          "#FEC4BC",
+          "#FFE9E6"
+        ]
+      },
+      "status-stop-tint": {
+        "role": "stop",
+        "displayName": "Signal Red Tint (--status-stop-tint)",
+        "canonical": "oklch(95.7% 0.018 17.5)",
+        "tonalRamp": [
+          "#100C0C",
+          "#2F2727",
+          "#504444",
+          "#736565",
+          "#968888",
+          "#B9AEAE",
+          "#D9D2D2",
+          "#F1EDED"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home viewport H1 headline (max-width 16ch, text-wrap balance)."
+      },
+      "stop-headline": {
+        "displayName": "Stop Headline",
+        "purpose": "Halted red-flag session banner headline in SessionStudio."
+      },
+      "section-heading": {
+        "displayName": "Section Heading",
+        "purpose": "Major HomeBoard H2 headings (15-second safety check, Reference cases)."
+      },
+      "studio-title": {
+        "displayName": "Studio Title",
+        "purpose": "Examination Studio case H1 header."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Reference case titles, assessment headlines (1.32rem), and panel headers."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "RehabBridge brand mark inside the 56px civic header."
+      },
+      "body-lead": {
+        "displayName": "Body Lead",
+        "purpose": "Hero explanatory paragraph (max-width 52ch, text-wrap pretty)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default Atkinson Hyperlegible prose (16px root, 18.5px with A+ Text)."
+      },
+      "label-table": {
+        "displayName": "Table Label",
+        "purpose": "Uppercase tracked column headers for protocol timetable and dossier sub-lists."
+      },
+      "metric-mono": {
+        "displayName": "Metric Mono",
+        "purpose": "Tabular knee readout tiles, headline metrics, and key measurement values."
+      },
+      "label-mono": {
+        "displayName": "Label Mono",
+        "purpose": "Tabular bay codes, status chips, timestamps, station counters, and trace metadata."
+      }
+    },
+    "shadows": [
+      {
+        "name": "slider-thumb",
+        "value": "0 1px 2px rgba(16, 20, 24, 0.28)",
+        "purpose": "Only box-shadow in the system: lifts the 18x18 range-input thumb cleanly above the 4px #D5DBE3 track."
+      }
+    ],
+    "motion": [
+      {
+        "name": "transition-colors-fast",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Color and border transitions on rail connectors, buttons, protocol rows, case rows, tabs, and checkboxes."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce -> 0.01ms",
+        "purpose": "Collapses all animation/transition durations to 0.01ms and sets scroll-behavior: auto globally."
+      },
+      {
+        "name": "playback-raf",
+        "value": "requestAnimationFrame delta-time loop",
+        "purpose": "Drives goniometer and angle-trace playhead playback inside SessionStudio."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "container-max",
+        "value": "1400px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Steel-blue primary CTA for Inspect Case A, Check clearance, and Play/Pause.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\"><span>Inspect Case A</span><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border: none; border-radius: 3px; background: var(--status-active, #1E5099); color: var(--plate-bg, #FFFFFF); font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-primary:hover { background: var(--status-active-hover, #163D76); } .ds-btn-primary:active { background: #12315F; } .ds-btn-primary:focus-visible { outline: 2px solid var(--status-active, #1E5099); outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "White bordered control for Safety check, Pipeline Trace closed state, and drawer close.",
+      "html": "<button class=\"ds-btn-secondary\" type=\"button\">Safety check</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 1.5px solid var(--rule-strong, #101418); border-radius: 3px; background: var(--plate-bg, #FFFFFF); color: var(--ink-primary, #101418); font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.92rem; font-weight: 700; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-secondary:hover { background: var(--tray-bg, #ECEFF4); } .ds-btn-secondary:active { background: #DFE4EC; } .ds-btn-secondary:focus-visible { outline: 2px solid var(--status-active, #1E5099); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Purge Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Outlined signal-red action for immediate video and session data deletion.",
+      "html": "<button class=\"ds-btn-danger\" type=\"button\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/></svg><span>Delete My Video &amp; Data Now</span></button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--status-stop, #C91D1D); border-radius: 3px; background: var(--plate-bg, #FFFFFF); color: var(--status-stop-ink, #991B1B); font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.82rem; font-weight: 700; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-danger:hover { background: var(--status-stop-tint, #FDECEC); } .ds-btn-danger:active { background: #FAD4D4; } .ds-btn-danger:focus-visible { outline: 2px solid var(--status-active, #1E5099); outline-offset: 2px; } .ds-btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-safe",
+      "description": "Tabular monospace clinical and protocol status chips using semantic tinted fills.",
+      "html": "<div class=\"ds-badge-row\"><span class=\"ds-badge ds-badge-active\">LIVE DEMO</span><span class=\"ds-badge ds-badge-safe\">CLEARED</span><span class=\"ds-badge ds-badge-drift\">CAUTION</span><span class=\"ds-badge ds-badge-stop\">STOP</span><span class=\"ds-badge ds-badge-neutral\">Synthetic demo</span></div>",
+      "css": ".ds-badge-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } .ds-badge { display: inline-block; padding: 2px 8px; border-radius: 2px; font-family: var(--font-mono, 'Overpass Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 0.75rem; font-weight: 600; line-height: 1.4; white-space: nowrap; } .ds-badge-active { background: var(--status-active-tint, #EAF0F9); color: var(--status-active, #1E5099); padding: 2px 6px; } .ds-badge-safe { background: var(--status-safe-tint, #E6F4EF); color: var(--status-safe, #116149); } .ds-badge-drift { background: var(--status-drift-tint, #FEF3C7); color: var(--status-drift-ink, #92400E); } .ds-badge-stop { background: var(--status-stop-tint, #FDECEC); color: var(--status-stop-ink, #991B1B); } .ds-badge-neutral { background: var(--tray-bg, #ECEFF4); color: var(--ink-tray-muted, #374151); }"
+    },
+    {
+      "name": "Red-Flag Checkbox Row",
+      "kind": "input",
+      "refersTo": "checkbox-row",
+      "description": "48px-tall plate row for deterministic pre-recording safety screening checks.",
+      "html": "<label class=\"ds-check-row\"><input class=\"ds-check\" type=\"checkbox\" /><span>Sudden pop, snap, or acute trauma before pain started</span></label>",
+      "css": ".ds-check-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--rule-hairline, #D5DBE3); border-radius: 3px; background: var(--plate-bg, #FFFFFF); color: var(--ink-primary, #101418); font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.92rem; cursor: pointer; transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), border-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-check-row:hover { background: var(--tray-bg, #ECEFF4); } .ds-check-row:has(:checked) { border-color: var(--status-stop, #C91D1D); } .ds-check-row:focus-within { outline: 2px solid var(--status-active, #1E5099); outline-offset: 2px; } .ds-check { width: 20px; height: 20px; accent-color: #C91D1D; cursor: pointer; }"
+    },
+    {
+      "name": "Board Header & Station Rail",
+      "kind": "nav",
+      "description": "Sticky 56px civic utility bar carrying the wordmark and 5-stop horizontal station rail.",
+      "html": "<header class=\"ds-header\"><a class=\"ds-brand\" href=\"#\"><span class=\"ds-mark\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#1E5099\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/></svg></span><span>RehabBridge</span></a><ol class=\"ds-rail\"><li class=\"ds-stop ds-stop-safe\"><span class=\"ds-code\">01</span>Safety</li><li class=\"ds-conn ds-conn-on\"></li><li class=\"ds-stop ds-stop-safe\"><span class=\"ds-code\">02</span>Video</li><li class=\"ds-conn ds-conn-on\"></li><li class=\"ds-stop ds-stop-active\"><span class=\"ds-code\">03</span>3D Pose</li><li class=\"ds-conn\"></li><li class=\"ds-stop\"><span class=\"ds-code\">04</span>Review</li><li class=\"ds-conn\"></li><li class=\"ds-stop\"><span class=\"ds-code\">05</span>Care</li></ol></header>",
+      "css": ".ds-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 24px; background: var(--board-bg, #F7F8FA); border-bottom: 1.5px solid var(--rule-strong, #101418); } .ds-brand { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-primary, #101418); text-decoration: none; font-family: var(--font-display, 'Barlow', system-ui, sans-serif); font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; } .ds-brand:hover { color: var(--status-active, #1E5099); } .ds-brand:focus-visible { outline: 2px solid var(--status-active, #1E5099); outline-offset: 2px; border-radius: 3px; } .ds-mark { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1.5px solid var(--rule-strong, #101418); border-radius: 3px; background: var(--plate-bg, #FFFFFF); } .ds-rail { display: flex; align-items: center; list-style: none; margin: 0; padding: 0; } .ds-stop { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 3px; font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.78rem; color: var(--ink-muted, #4B5563); white-space: nowrap; } .ds-stop-safe { color: var(--status-safe, #116149); } .ds-stop-active { background: var(--status-active-tint, #EAF0F9); color: var(--status-active, #1E5099); font-weight: 700; } .ds-code { font-family: var(--font-mono, 'Overpass Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 0.75rem; } .ds-conn { width: 20px; height: 1.5px; background: var(--rule-hairline, #D5DBE3); } .ds-conn-on { background: var(--status-active, #1E5099); }"
+    },
+    {
+      "name": "Dossier Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-dossier",
+      "description": "3-column 48px clinical dossier switcher for Summary, Evidence, and Care Plan.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button class=\"ds-tab ds-tab-active\" role=\"tab\" aria-selected=\"true\" type=\"button\">Summary</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" type=\"button\">Evidence</button><button class=\"ds-tab\" role=\"tab\" aria-selected=\"false\" type=\"button\">Care Plan</button></div>",
+      "css": ".ds-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1.5px solid var(--rule-strong, #101418); } .ds-tab { min-height: 48px; border: none; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-muted, #4B5563); font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-tab:hover { color: var(--ink-primary, #101418); background: var(--plate-bg, #FFFFFF); } .ds-tab:active { background: var(--tray-bg, #ECEFF4); } .ds-tab:focus-visible { outline: 2px solid var(--status-active, #1E5099); outline-offset: -2px; } .ds-tab-active { background: var(--plate-bg, #FFFFFF); color: var(--status-active, #1E5099); border-bottom-color: var(--status-active, #1E5099); }"
+    },
+    {
+      "name": "Protocol Timetable Row",
+      "kind": "card",
+      "description": "Departure-board row linking movement protocol bay codes to pre-analyzed dossiers.",
+      "html": "<div class=\"ds-proto-row\"><span class=\"ds-bay\">01</span><div class=\"ds-proto-main\"><div class=\"ds-proto-title\">Knee Flexion &amp; Mini-Squat</div><div class=\"ds-proto-meta\">Front-diagonal 30–45° · 15–30s <span class=\"ds-proto-badge\">LIVE DEMO</span></div></div><a class=\"ds-proto-link\" href=\"#\">Open Case A →</a></div>",
+      "css": ".ds-proto-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; padding: 14px 8px; border-bottom: 1px solid var(--rule-hairline, #D5DBE3); background: var(--board-bg, #F7F8FA); transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-proto-row:hover { background: var(--plate-bg, #FFFFFF); } .ds-bay { font-family: var(--font-mono, 'Overpass Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 0.88rem; font-weight: 600; color: var(--ink-primary, #101418); } .ds-proto-title { font-family: var(--font-display, 'Barlow', system-ui, sans-serif); font-size: 1.05rem; font-weight: 600; color: var(--ink-primary, #101418); } .ds-proto-meta { margin-top: 2px; font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.82rem; color: var(--ink-muted, #4B5563); } .ds-proto-badge { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 2px; background: var(--status-active-tint, #EAF0F9); color: var(--status-active, #1E5099); font-family: var(--font-mono, 'Overpass Mono', ui-monospace, monospace); font-size: 0.75rem; font-weight: 600; } .ds-proto-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; font-family: var(--font-body, 'Atkinson Hyperlegible', system-ui, sans-serif); font-size: 0.88rem; font-weight: 700; color: var(--status-active, #1E5099); text-decoration: none; white-space: nowrap; } .ds-proto-link:hover { text-decoration: underline; } .ds-proto-link:active { color: var(--status-active-hover, #163D76); } .ds-proto-link:focus-visible { outline: 2px solid var(--status-active, #1E5099); outline-offset: 2px; border-radius: 3px; }"
+    },
+    {
+      "name": "Digital Goniometer Frame",
+      "kind": "custom",
+      "refersTo": "stage-goniometer",
+      "description": "Signature measurement bay with Synthetic demo header, grid stage, and calibration footer.",
+      "html": "<div class=\"ds-goni\"><div class=\"ds-goni-bar\"><span class=\"ds-goni-demo\">Synthetic demo</span><span class=\"ds-goni-delta\">Δ 18.6° DRIFT</span></div><svg class=\"ds-goni-svg\" viewBox=\"0 0 320 140\" aria-label=\"Goniometer preview\"><defs><pattern id=\"dsg\" width=\"28\" height=\"28\" patternUnits=\"userSpaceOnUse\"><path d=\"M 28 0 L 0 0 0 28\" fill=\"none\" stroke=\"#E5E9F0\" stroke-width=\"1\"/></pattern></defs><rect width=\"320\" height=\"140\" fill=\"#F9FAFC\"/><rect width=\"320\" height=\"140\" fill=\"url(#dsg)\"/><path d=\"M160 18 L160 72 L192 122\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><path d=\"M160 72 L160 32 A40 40 0 0 1 182 106 Z\" fill=\"rgba(180,83,9,0.14)\" stroke=\"#B45309\" stroke-width=\"1.4\"/><circle cx=\"160\" cy=\"72\" r=\"4.5\" fill=\"#FFFFFF\" stroke=\"#B45309\" stroke-width=\"2\"/><rect x=\"196\" y=\"56\" width=\"108\" height=\"28\" rx=\"3\" fill=\"#FFFFFF\" stroke=\"#B45309\" stroke-width=\"1.25\"/><text x=\"250\" y=\"74\" text-anchor=\"middle\" fill=\"#92400E\" font-size=\"12\" font-weight=\"600\" font-family=\"Overpass Mono, monospace\">94.2° ±4°</text></svg><div class=\"ds-goni-foot\"><span>Floor plane · 3D projection</span><span>Conf 0.85 · ±4°</span></div></div>",
+      "css": ".ds-goni { overflow: hidden; border: 1px solid var(--rule-strong, #101418); border-radius: 4px; background: #F9FAFC; } .ds-goni-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--plate-bg, #FFFFFF); border-bottom: 1px solid var(--rule-hairline, #D5DBE3); font-family: var(--font-mono, 'Overpass Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 0.75rem; font-weight: 600; } .ds-goni-demo { padding: 2px 8px; border: 1px solid var(--rule-hairline, #D5DBE3); border-radius: 2px; background: var(--tray-bg, #ECEFF4); color: var(--ink-primary, #101418); } .ds-goni-delta { padding: 2px 8px; border: 1px solid var(--status-drift, #B45309); border-radius: 2px; background: var(--status-drift-tint, #FEF3C7); color: var(--status-drift-ink, #92400E); } .ds-goni-svg { display: block; width: 100%; height: auto; background: #F9FAFC; } .ds-goni-foot { display: flex; justify-content: space-between; padding: 6px 12px; background: var(--plate-bg, #FFFFFF); border-top: 1px solid var(--rule-hairline, #D5DBE3); color: var(--ink-tray-muted, #374151); font-family: var(--font-mono, 'Overpass Mono', ui-monospace, monospace); font-variant-numeric: tabular-nums; font-size: 0.75rem; } .ds-goni:focus-within { outline: 2px solid var(--status-active, #1E5099); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Transit Triage Board",
+    "overview": "RehabBridge frames free smartphone physical rehabilitation and fall-prevention screening as a calm, daylight Swiss civic departure board. Protocols `01` through `04`, live joint angles, uncertainty bands (`±4°`), and deterministic medical stop signals read in two seconds without login walls, dark neon AI dashboards, SaaS marketing cards, or cream-serif wellness clichés.\n\nThe built app (`apps/web`) pairs cool-white daylight surfaces (`#F7F8FA`), pure-white active plates (`#FFFFFF`), and recessed platform trays (`#ECEFF4`) with jet-ink rules (`#101418`). A single calm steel blue (`#1E5099`) drives navigation, active controls, and primary actions, while alpine green (`#116149`), ochre (`#B45309` / `#92400E`), and signal red (`#C91D1D` / `#991B1B`) carry strictly clinical status meanings.\n\nShipped values match the surface brief direction with two minor implementation adjustments: the hero display size landed at `clamp(2.15rem, 4.3vw, 3.6rem)` (down slightly from `clamp(2.4rem, 4.4vw, 3.75rem)` in the brief), and both the Home hero and Examination Studio use Tailwind's 12-column `7/5` split (`58.3% / 41.7%`).",
+    "keyCharacteristics": [
+      "Daylight cool-white triage canvas ruled by crisp `1.5px` jet-ink structural borders and `1px` hairlines.",
+      "Continuous 5-stop horizontal station rail (`01 Safety — 02 Video — 03 3D Pose — 04 Review — 05 Care`) inside a sticky `56px` utility header.",
+      "Zero decorative elevation: hierarchy comes from tonal plate shifts, border weights, and typographic contrast.",
+      "Honest clinical presentation: `Synthetic demo` labels, `±4°` optical uncertainty bands, and tabular monospace measurements everywhere.",
+      "Built-in older-adult legibility via `Atkinson Hyperlegible`, persistent `A+ Text` root scaling (`16px` to `18.5px`), and 5-language switching (`EN`, `ES`, `FR`, `HI`, `AR`)."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Red Exclusivity Rule",
+        "body": "Reserve signal red (`#C91D1D` / `#991B1B` / `#FDECEC`) solely for deterministic medical red-flag stops, pain ratings at or above `7/10`, destructive data deletion, and stop markers on the angle chart; never use red for ordinary accents or marketing emphasis.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Render every bay code (`01`–`04`), station counter (`01/05`), joint angle (`94.2° ±4°`), timestamp (`10.6s`), confidence score, and cloud trace receipt in Overpass Mono with `font-variant-numeric: tabular-nums` so numbers never jitter during playback scrubbing.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Hairline Rule",
+        "body": "Separate board regions with `1.5px` jet-ink structural rules (`#101418`), `1px` hairlines (`#D5DBE3`), and tonal shifts between board (`#F7F8FA`), plate (`#FFFFFF`), and tray (`#ECEFF4`); reserve `box-shadow` strictly for the draggable range-slider thumb (`0 1px 2px rgba(16, 20, 24, 0.28)`).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the page grounded in daylight neutral tones (`#F7F8FA`, `#FFFFFF`, `#ECEFF4`) with `1.5px` `#101418` structural rules and `1px` `#D5DBE3` hairlines.",
+      "Do use `Overpass Mono` with `font-variant-numeric: tabular-nums` for bay codes, angles, timestamps, confidence values, and Pipeline Trace receipts.",
+      "Do pair every joint angle readout with its optical uncertainty band (`±4°`) and label unrecorded fixture cases explicitly as `Synthetic demo`.",
+      "Do use the darker accessible ink tokens (`#92400E` on `#FEF3C7`, `#991B1B` on `#FDECEC`, `#374151` on `#ECEFF4`) wherever muted or semantic text sits on tinted fills.",
+      "Do route new controls through CSS custom properties in `apps/web/src/app/globals.css` rather than duplicating raw hex literals inside component attributes.",
+      "Do maintain `2px` `#1E5099` `:focus-visible` outlines, keyboard scrubbing bindings, and `prefers-reduced-motion` overrides on all interactive additions."
+    ],
+    "donts": [
+      "Don't introduce dark-mode neon gradients, glowing AI orbs, SaaS marketing bento cards, or cream-serif wellness styling anywhere in RehabBridge.",
+      "Don't use signal red (`#C91D1D` / `#991B1B` / `#FDECEC`) outside deterministic medical stops, `pain >= 7` alerts, destructive data purge, or chart stop markers.",
+      "Don't add ambient `box-shadow` drop shadows to plates, rows, badges, or drawers; keep shadow strictly on the `input[type=\"range\"].board-range` thumb.",
+      "Don't render body or status text smaller than `0.75rem` (`12px`) or drop interactive control targets below `44px` on new components (aim for `48px` to match `PRODUCT.md`).",
+      "Don't invent fake clinical precision, live Nebius telemetry badges, or real-patient endorsements on synthetic demo fixtures.",
+      "Don't put decorative kickers or eyebrows above page headlines; reserve uppercase `0.75rem–0.82rem` labels strictly for data table headers and section sub-lists."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "23066bd6c84604438e2fd9d5cbb9c95eb80595914b09e14e76f4921e457e9414"
+  }
+}

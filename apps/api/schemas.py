@@ -1,0 +1,207 @@
+from __future__ import annotations
+
+from typing import Literal, Optional
+from pydantic import BaseModel, Field
+
+ProtocolId = Literal[
+    "knee_mini_squat",
+    "shoulder_abduction",
+    "sit_to_stand_5x",
+    "balance_hold",
+]
+
+SafetyStatus = Literal["cleared", "caution", "stop"]
+LanguageCode = Literal["en", "es", "fr", "hi", "ar"]
+
+
+class RedFlagIntake(BaseModel):
+    protocol_id: ProtocolId
+    language: LanguageCode = "en"
+    age_band: str = "35-49"
+    pain_score: int = Field(ge=0, le=10)
+    acute_trauma_or_pop: bool = False
+    radiating_nerve_symptoms: bool = False
+    calf_swelling_or_warmth: bool = False
+    unapproved_post_op: bool = False
+    patient_note: str = ""
+    consent_24h_delete: bool = False
+
+
+class PoseQuality(BaseModel):
+    mean_confidence: float
+    framing_ok: bool
+    usable_frame_ratio: float
+    estimated_error_deg: float = 4.0
+    warnings: list[str] = Field(default_factory=list)
+
+
+class PoseMetrics(BaseModel):
+    primary_metric_label: str
+    left_label: str
+    right_label: str
+    left_peak_rom_deg: float
+    right_peak_rom_deg: float
+    asymmetry_delta_deg: float
+    target_band_min_deg: float
+    target_band_max_deg: float
+    max_deviation_value: float
+    max_deviation_label: str
+    rep_count: int
+    rep_peaks_sec: list[float]
+
+
+class FlaggedEvent(BaseModel):
+    timestamp_sec: float
+    code: str
+    label: str
+    severity: Literal["caution", "stop"]
+    measured_value: float
+    unit: str
+    keyframe_id: Optional[str] = None
+
+
+class KeyframeRef(BaseModel):
+    id: str
+    timestamp_sec: float
+    reason: str
+    s3_key: str
+
+
+class PoseFrame(BaseModel):
+    t: float
+    conf: float
+    angles_deg: dict[str, float]
+    landmarks_2d: dict[str, list[float]]
+
+
+class PoseTelemetry(BaseModel):
+    session_id: str
+    protocol_id: ProtocolId
+    backend: str
+    model: str
+    fps: int
+    frame_count: int
+    duration_sec: float
+    quality: PoseQuality
+    metrics: PoseMetrics
+    flagged_events: list[FlaggedEvent] = Field(default_factory=list)
+    keyframes: list[KeyframeRef] = Field(default_factory=list)
+    frames: list[PoseFrame] = Field(default_factory=list)
+
+
+class Observation(BaseModel):
+    timestamp_sec: float
+    source: str
+    finding: str
+    citation_ids: list[str] = Field(default_factory=list)
+
+
+class EnvironmentHazard(BaseModel):
+    keyframe_id: str
+    hazard: str
+    recommendation: str
+
+
+class DrillRecommendation(BaseModel):
+    title: str
+    dosage: str
+    cue: str
+    citation_id: str
+
+
+class ClinicalCitation(BaseModel):
+    id: str
+    title: str
+    domain: str
+    url: str
+    extracted_snippet: str
+
+
+class ClinicalAssessment(BaseModel):
+    safety_status: SafetyStatus
+    red_flag_override: bool
+    triggered_flags: list[str] = Field(default_factory=list)
+    headline: str
+    plain_language_summary: str
+    translations: dict[str, str] = Field(default_factory=dict)
+    observations: list[Observation] = Field(default_factory=list)
+    environment_hazards: list[EnvironmentHazard] = Field(default_factory=list)
+    drills: list[DrillRecommendation] = Field(default_factory=list)
+    citations: list[ClinicalCitation] = Field(default_factory=list)
+    clinician_questions: list[str] = Field(default_factory=list)
+    disclaimer: str = "Screening and educational aid only; not a medical diagnosis."
+
+
+class StorageTrace(BaseModel):
+    bucket: str
+    raw_key: str
+    expires_at: str
+
+
+class ComputeTrace(BaseModel):
+    backend: str
+    job_id: str
+    preset: str
+    provision_ms: int
+    run_ms: int
+    est_cost_usd: float
+
+
+class TokenFactoryCall(BaseModel):
+    role: str
+    model: str
+    keyframes: int = 0
+    latency_ms: int
+    input_tokens: int
+    output_tokens: int
+
+
+class TavilyTrace(BaseModel):
+    domains: list[str]
+    search_hits: int
+    extracted_pages: int
+
+
+class ComposioReceipt(BaseModel):
+    tool: str
+    mode: str
+    status: str
+    external_url: Optional[str] = None
+
+
+class PipelineTrace(BaseModel):
+    session_id: str
+    total_ms: int
+    is_synthetic_demo: bool = True
+    storage: StorageTrace
+    compute: ComputeTrace
+    token_factory: list[TokenFactoryCall]
+    tavily: TavilyTrace
+    composio: list[ComposioReceipt] = Field(default_factory=list)
+
+
+class ReferenceCaseSummary(BaseModel):
+    id: str
+    case_code: str
+    title: str
+    protocol_id: ProtocolId
+    protocol_name: str
+    safety_status: SafetyStatus
+    red_flag_override: bool
+    is_synthetic_demo: bool = True
+    headline_metric: str
+    summary: str
+    duration_sec: float
+
+
+class SessionDetail(BaseModel):
+    id: str
+    case_code: str
+    title: str
+    protocol_name: str
+    is_reference_case: bool
+    is_synthetic_demo: bool = True
+    intake: RedFlagIntake
+    telemetry: PoseTelemetry
+    assessment: ClinicalAssessment
+    trace: PipelineTrace

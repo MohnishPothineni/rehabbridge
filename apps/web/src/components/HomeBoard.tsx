@@ -1,0 +1,572 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  AlertOctagon,
+  ArrowRight,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  ShieldCheck,
+} from "lucide-react";
+import { BoardHeader } from "./BoardHeader";
+import { GoniometerCanvas } from "./GoniometerCanvas";
+import type { ReferenceCaseSummary, SessionDetail } from "@/lib/types";
+
+interface HomeBoardProps {
+  cases: ReferenceCaseSummary[];
+  heroCase: SessionDetail;
+  dataSource: "api" | "bundled_fallback";
+}
+
+const PROTOCOLS = [
+  {
+    code: "01",
+    id: "knee_mini_squat",
+    name: "Knee Flexion & Mini-Squat",
+    setup: "Front-diagonal 30–45° ·",
+    duration: "15–30s",
+    status: "LIVE DEMO",
+    tone: "active" as const,
+    href: "/session/case-a-knee-valgus",
+    action: "Open Case A",
+  },
+  {
+    code: "02",
+    id: "shoulder_abduction",
+    name: "Overhead Shoulder Abduction",
+    setup: "Front view · waist-up ·",
+    duration: "15–30s",
+    status: "LIVE DEMO",
+    tone: "safe" as const,
+    href: "/session/case-b-shoulder-abduction",
+    action: "Open Case B",
+  },
+  {
+    code: "03",
+    id: "sit_to_stand_5x",
+    name: "5x Sit-to-Stand Fall-Risk Screen",
+    setup: "Side view · chair visible ·",
+    duration: "20–30s",
+    status: "PLANNED",
+    tone: "muted" as const,
+    href: "#intake",
+    action: "Safety check",
+  },
+  {
+    code: "04",
+    id: "balance_hold",
+    name: "Single-Leg / Tandem Balance",
+    setup: "Front full-body · near wall ·",
+    duration: "20–30s",
+    status: "PLANNED",
+    tone: "muted" as const,
+    href: "#intake",
+    action: "Safety check",
+  },
+];
+
+export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
+  // Default preview cursor right at peak squat rep (10.6s) showing Δ 18.6°
+  const frames = heroCase.telemetry.frames;
+  const peakIndex = Math.max(
+    0,
+    frames.findIndex((f) => f.t >= 10.6),
+  );
+  const [frameIdx, setFrameIdx] = useState(peakIndex);
+  const currentFrame = frames[frameIdx] ?? frames[0] ?? null;
+
+  // Deterministic client-side preview of the 15-second red-flag check
+  const [acutePop, setAcutePop] = useState(false);
+  const [nerveSymptoms, setNerveSymptoms] = useState(false);
+  const [calfSwelling, setCalfSwelling] = useState(false);
+  const [postOp, setPostOp] = useState(false);
+  const [painScore, setPainScore] = useState(3);
+  const [consent, setConsent] = useState(false);
+  const [intakeNote, setIntakeNote] = useState("");
+  const [checkSubmitted, setCheckSubmitted] = useState(false);
+
+  const triggeredFlags: string[] = [];
+  if (acutePop) triggeredFlags.push("Sudden pop or acute trauma");
+  if (nerveSymptoms) triggeredFlags.push("Radiating nerve pain or numbness");
+  if (calfSwelling) triggeredFlags.push("Sudden calf swelling or warmth");
+  if (postOp) triggeredFlags.push("Recent unapproved post-op surgery");
+  if (painScore >= 7) triggeredFlags.push(`Pain rated ${painScore}/10 (>= 7 threshold)`);
+  const isStopped = triggeredFlags.length > 0;
+
+  return (
+    <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">
+      <BoardHeader activeStation={1} stopTriggered={isStopped} />
+
+      <main className="mx-auto max-w-[1400px] px-4 pb-16 sm:px-6 lg:px-8">
+        {/* Viewport 1: Civic timetable hero + live calibrated goniometer bay */}
+        <section className="grid gap-7 pb-12 pt-6 lg:grid-cols-12 lg:items-start lg:gap-12 lg:pb-14 lg:pt-11">
+          <div className="lg:col-span-7">
+            <h1 className="font-display max-w-[16ch] text-[clamp(2.15rem,4.3vw,3.6rem)] font-bold leading-[1.03] tracking-[-0.03em] text-[var(--ink-primary)]">
+              Free movement screening from a short phone video.
+            </h1>
+            <p className="mt-4 max-w-[52ch] text-[1.02rem] leading-[1.58] text-[var(--ink-muted)] [text-wrap:pretty]">
+              Measure joint range of motion, flag home fall hazards, and review exercises cited
+              from NIH, AAOS, and NHS guidelines. No account required. Videos auto-delete in
+              24&nbsp;hours.
+            </p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3 lg:hidden">
+              <Link
+                href="/session/case-a-knee-valgus"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] bg-[var(--status-active)] px-4 text-[0.92rem] font-bold text-white no-underline transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
+              >
+                <span>Inspect Case A</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </Link>
+              <a
+                href="#intake"
+                className="inline-flex min-h-[46px] items-center justify-center whitespace-nowrap rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline"
+                style={{ borderColor: "var(--rule-strong)" }}
+              >
+                Safety check
+              </a>
+            </div>
+
+            {/* 4-row Swiss departure-board protocol timetable */}
+            <div className="mt-7 lg:mt-8">
+              <div
+                className="grid grid-cols-12 border-b-[1.5px] pb-2 text-[0.75rem] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]"
+                style={{ borderColor: "var(--rule-strong)" }}
+              >
+                <span className="col-span-2 font-mono-tabular sm:col-span-1">Bay</span>
+                <span className="col-span-6 sm:col-span-7">Movement Protocol</span>
+                <span className="col-span-4 text-right">Action</span>
+              </div>
+              <ul>
+                {PROTOCOLS.map((proto) => (
+                  <li
+                    key={proto.code}
+                    className="grid grid-cols-12 items-center gap-2 border-b py-3.5 transition-colors duration-150 hover:bg-[var(--plate-bg)]"
+                    style={{ borderColor: "var(--rule-hairline)" }}
+                  >
+                    <span className="font-mono-tabular col-span-2 text-[0.88rem] font-semibold text-[var(--ink-primary)] sm:col-span-1">
+                      {proto.code}
+                    </span>
+                    <div className="col-span-6 sm:col-span-7">
+                      <div className="font-display text-[1.05rem] font-semibold leading-snug text-[var(--ink-primary)]">
+                        {proto.name}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-[var(--ink-muted)]">
+                        <span>
+                          {proto.setup}{" "}
+                          <span className="whitespace-nowrap">{proto.duration}</span>
+                        </span>
+                        <span
+                          className="font-mono-tabular inline-block whitespace-nowrap rounded-[2px] px-1.5 py-0.5 text-[0.75rem] font-semibold"
+                          style={{
+                            backgroundColor:
+                              proto.tone === "active"
+                                ? "var(--status-active-tint)"
+                                : proto.tone === "safe"
+                                  ? "var(--status-safe-tint)"
+                                  : "var(--tray-bg)",
+                            color:
+                              proto.tone === "active"
+                                ? "var(--status-active)"
+                                : proto.tone === "safe"
+                                  ? "var(--status-safe)"
+                                  : "var(--ink-tray-muted)",
+                          }}
+                        >
+                          {proto.status}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="col-span-4 flex justify-end">
+                      <Link
+                        href={proto.href}
+                        className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap px-2 text-[0.88rem] font-bold text-[var(--status-active)] no-underline hover:underline"
+                      >
+                        <span>{proto.action}</span>
+                        <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Right column: Interactive live calibrated goniometer preview bay */}
+          <div className="lg:col-span-5">
+            <div className="flex items-baseline justify-between pb-2.5">
+              <h2 className="font-display text-[1.05rem] font-bold text-[var(--ink-primary)]">
+                Live calibration preview
+              </h2>
+              <span className="font-mono-tabular text-[0.78rem] text-[var(--ink-muted)]">
+                CASE A · t={(currentFrame?.t ?? 0).toFixed(1)}s
+              </span>
+            </div>
+
+            <GoniometerCanvas
+              protocolId={heroCase.telemetry.protocol_id}
+              frame={currentFrame}
+              metrics={heroCase.telemetry.metrics}
+              estimatedErrorDeg={heroCase.telemetry.quality.estimated_error_deg}
+              showGoniometer
+              showLandmarks
+              showRefBand
+              compact
+            />
+
+            <div className="mt-3 flex items-center gap-3">
+              <label htmlFor="hero-scrub" className="sr-only">
+                Scrub synthetic knee flexion preview
+              </label>
+              <span className="font-mono-tabular text-[0.75rem] text-[var(--ink-muted)]">0s</span>
+              <input
+                id="hero-scrub"
+                type="range"
+                min={0}
+                max={Math.max(0, frames.length - 1)}
+                value={frameIdx}
+                onChange={(e) => setFrameIdx(Number(e.target.value))}
+                className="board-range flex-1"
+              />
+              <span className="font-mono-tabular text-[0.75rem] text-[var(--ink-muted)]">22s</span>
+            </div>
+
+            <dl
+              className="mt-3 grid grid-cols-3 border-y py-3 text-center"
+              style={{ borderColor: "var(--rule-hairline)" }}
+            >
+              <div>
+                <dt className="text-[0.75rem] text-[var(--ink-muted)]">Left knee</dt>
+                <dd className="font-mono-tabular mt-0.5 text-[1.08rem] font-semibold text-[var(--ink-primary)]">
+                  {(currentFrame?.angles_deg.left_knee ?? 0).toFixed(1)}°
+                </dd>
+              </div>
+              <div className="border-x" style={{ borderColor: "var(--rule-hairline)" }}>
+                <dt className="text-[0.75rem] text-[var(--ink-muted)]">Right knee</dt>
+                <dd className="font-mono-tabular mt-0.5 text-[1.08rem] font-semibold text-[var(--status-drift-ink)]">
+                  {(currentFrame?.angles_deg.right_knee ?? 0).toFixed(1)}°
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[0.75rem] text-[var(--ink-muted)]">Optical band</dt>
+                <dd className="font-mono-tabular mt-0.5 text-[1.08rem] font-semibold text-[var(--ink-primary)]">
+                  ±{heroCase.telemetry.quality.estimated_error_deg.toFixed(0)}°
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-5 hidden flex-wrap items-center gap-3 lg:flex">
+              <Link
+                href="/session/case-a-knee-valgus"
+                className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[3px] bg-[var(--status-active)] px-5 text-[0.95rem] font-bold text-white no-underline transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
+              >
+                <span>Inspect Case A</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </Link>
+              <a
+                href="#intake"
+                className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.92rem] font-bold text-[var(--ink-primary)] no-underline transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+                style={{ borderColor: "var(--rule-strong)" }}
+              >
+                Safety check
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* Below fold: Safety intake + 3 pre-analyzed reference cases */}
+        <section
+          id="intake"
+          className="grid gap-12 border-t-[1.5px] pt-12 lg:grid-cols-12"
+          style={{ borderColor: "var(--rule-strong)" }}
+        >
+          <div className="lg:col-span-6">
+            <h2 className="font-display text-[1.75rem] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+              15-second safety check
+            </h2>
+            <p className="mt-2 max-w-[58ch] text-[0.95rem] leading-[1.55] text-[var(--ink-muted)]">
+              Run before every recording. A code-level safety gate halts exercise drills if any
+              urgent symptom appears—never delegated solely to a language model.
+            </p>
+
+            <div className="mt-6 space-y-2.5">
+              {[
+                {
+                  id: "flag-pop",
+                  checked: acutePop,
+                  onChange: setAcutePop,
+                  label: "Sudden pop, snap, or acute trauma before pain started",
+                },
+                {
+                  id: "flag-nerve",
+                  checked: nerveSymptoms,
+                  onChange: setNerveSymptoms,
+                  label: "Radiating nerve pain, numbness, tingling, or foot drop",
+                },
+                {
+                  id: "flag-calf",
+                  checked: calfSwelling,
+                  onChange: setCalfSwelling,
+                  label: "Sudden calf swelling, redness, or warmth on one side",
+                },
+                {
+                  id: "flag-postop",
+                  checked: postOp,
+                  onChange: setPostOp,
+                  label: "Recent surgery without clinician clearance to exercise",
+                },
+              ].map((item) => (
+                <label
+                  key={item.id}
+                  className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[3px] border bg-[var(--plate-bg)] px-3.5 py-2.5 text-[0.92rem] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+                  style={{ borderColor: item.checked ? "var(--status-stop)" : "var(--rule-hairline)" }}
+                >
+                  <input
+                    id={item.id}
+                    type="checkbox"
+                    checked={item.checked}
+                    onChange={(e) => {
+                      item.onChange(e.target.checked);
+                      setCheckSubmitted(false);
+                    }}
+                    className="h-5 w-5 accent-[#C91D1D]"
+                  />
+                  <span>{item.label}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="mt-5">
+              <div className="flex items-center justify-between text-[0.92rem]">
+                <label htmlFor="pain-slider" className="font-bold text-[var(--ink-primary)]">
+                  Pain level today
+                </label>
+                <span
+                  className="font-mono-tabular font-semibold"
+                  style={{ color: painScore >= 7 ? "var(--status-stop-ink)" : "var(--ink-primary)" }}
+                >
+                  {painScore} / 10
+                </span>
+              </div>
+              <input
+                id="pain-slider"
+                type="range"
+                min={0}
+                max={10}
+                value={painScore}
+                onChange={(e) => {
+                  setPainScore(Number(e.target.value));
+                  setCheckSubmitted(false);
+                }}
+                className={`board-range mt-1 ${painScore >= 7 ? "pain-high" : ""}`}
+              />
+              <div className="flex justify-between text-[0.75rem] text-[var(--ink-muted)]">
+                <span>0 · None</span>
+                <span>7+ · Triggers referral stop</span>
+                <span>10 · Severe</span>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <label htmlFor="patient-note" className="block text-[0.88rem] font-bold">
+                Optional movement note
+              </label>
+              <textarea
+                id="patient-note"
+                rows={2}
+                value={intakeNote}
+                onChange={(e) => setIntakeNote(e.target.value)}
+                placeholder="Example: Right knee feels stiff walking downstairs."
+                className="mt-1.5 w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+                style={{ borderColor: "var(--rule-hairline)" }}
+              />
+            </div>
+
+            <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 text-[0.88rem] text-[var(--ink-muted)]">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 h-5 w-5 accent-[#1E5099]"
+              />
+              <span>
+                I consent to video processing for movement screening. Uploaded clips auto-delete
+                after 24 hours and can be purged anytime.
+              </span>
+            </label>
+
+            {isStopped && (
+              <div
+                role="alert"
+                className="mt-5 rounded-[3px] border-[1.5px] p-4"
+                style={{
+                  borderColor: "var(--status-stop)",
+                  backgroundColor: "var(--status-stop-tint)",
+                  color: "var(--status-stop-ink)",
+                }}
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
+                  <div>
+                    <p className="font-display text-[1.02rem] font-bold">
+                      Pause exercise and consult a licensed clinician.
+                    </p>
+                    <p className="mt-1 text-[0.88rem]">
+                      Triggered: {triggeredFlags.join(" · ")}. Movement upload is blocked and
+                      exercise drills are withheld.
+                    </p>
+                    <Link
+                      href="/session/case-c-red-flag-stop"
+                      className="mt-2 inline-flex min-h-[40px] items-center gap-1 font-bold text-[var(--status-stop-ink)] underline"
+                    >
+                      <span>View red-flag referral dossier (Case C)</span>
+                      <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={!consent || isStopped}
+                onClick={() => setCheckSubmitted(true)}
+                className={`min-h-[48px] cursor-pointer rounded-[3px] px-5 text-[0.95rem] font-bold text-white transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${
+                  isStopped
+                    ? "bg-[var(--status-stop)]"
+                    : "bg-[var(--status-active)] hover:bg-[var(--status-active-hover)]"
+                }`}
+              >
+                {isStopped ? "Blocked by safety gate" : "Check clearance"}
+              </button>
+              {checkSubmitted && !isStopped && (
+                <span className="inline-flex items-center gap-1.5 text-[0.88rem] font-bold text-[var(--status-safe)]">
+                  <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
+                  Cleared — live video upload is coming soon
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Right column: 3 Pre-analyzed reference cases */}
+          <div className="lg:col-span-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="font-display text-[1.75rem] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                Reference cases
+              </h2>
+              <span className="font-mono-tabular text-[0.75rem] text-[var(--ink-muted)]">
+                SOURCE: {dataSource === "api" ? "FASTAPI LIVE" : "BUNDLED FALLBACK"}
+              </span>
+            </div>
+            <p className="mt-2 max-w-[58ch] text-[0.95rem] leading-[1.55] text-[var(--ink-muted)]">
+              Open any pre-built synthetic dossier in under one second to inspect the Digital
+              Goniometer, public-health citations, safety stop screen, and cloud pipeline trace.
+            </p>
+
+            <ul className="mt-6 border-t-[1.5px]" style={{ borderColor: "var(--rule-strong)" }}>
+              {cases.map((c) => {
+                const statusBg =
+                  c.safety_status === "stop"
+                    ? "var(--status-stop-tint)"
+                    : c.safety_status === "caution"
+                      ? "var(--status-drift-tint)"
+                      : "var(--status-safe-tint)";
+                const statusInk =
+                  c.safety_status === "stop"
+                    ? "var(--status-stop-ink)"
+                    : c.safety_status === "caution"
+                      ? "var(--status-drift-ink)"
+                      : "var(--status-safe)";
+                const statusLabel =
+                  c.safety_status === "stop"
+                    ? "STOP"
+                    : c.safety_status === "caution"
+                      ? "CAUTION"
+                      : "CLEARED";
+
+                return (
+                  <li
+                    key={c.id}
+                    className="border-b py-5 transition-colors duration-150 hover:bg-[var(--plate-bg)]"
+                    style={{ borderColor: "var(--rule-hairline)" }}
+                  >
+                    <Link
+                      href={`/session/${c.id}`}
+                      className="group block px-2 text-[var(--ink-primary)] no-underline"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="font-mono-tabular text-[0.8rem] font-semibold text-[var(--ink-primary)]">
+                            {c.case_code}
+                          </span>
+                          <span
+                            className="font-mono-tabular rounded-[2px] px-2 py-0.5 text-[0.75rem] font-semibold"
+                            style={{ backgroundColor: statusBg, color: statusInk }}
+                          >
+                            {statusLabel}
+                          </span>
+                          {c.is_synthetic_demo && (
+                            <span className="font-mono-tabular text-[0.75rem] text-[var(--ink-muted)]">
+                              Synthetic demo
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono-tabular text-[0.85rem] font-semibold text-[var(--ink-primary)]">
+                          {c.headline_metric}
+                        </span>
+                      </div>
+
+                      <h3 className="font-display mt-2 text-[1.22rem] font-bold leading-snug text-[var(--ink-primary)] group-hover:text-[var(--status-active)]">
+                        {c.title}
+                      </h3>
+                      <p className="mt-1 text-[0.9rem] leading-relaxed text-[var(--ink-muted)]">
+                        {c.summary}
+                      </p>
+                      <div className="mt-2.5 flex items-center justify-between text-[0.82rem]">
+                        <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
+                          <Clock className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          {c.protocol_name}
+                          {c.duration_sec > 0 ? ` · ${c.duration_sec.toFixed(0)}s` : " · Halted"}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-bold text-[var(--status-active)]">
+                          Open dossier
+                          <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} />
+                        </span>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div
+              className="mt-6 flex items-start gap-3 rounded-[3px] border bg-[var(--tray-bg)] p-4 text-[0.86rem] leading-relaxed text-[var(--ink-tray-muted)]"
+              style={{ borderColor: "var(--rule-hairline)" }}
+            >
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--status-safe)]" strokeWidth={1.75} />
+              <p>
+                <strong className="text-[var(--ink-primary)]">Privacy by default:</strong> Raw
+                videos use a 24-hour auto-expiry policy on Nebius Object Storage, one-click
+                deletion removes session records immediately, and clinician exports default to
+                skeleton-only metrics without home backgrounds.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer
+        className="border-t py-6 text-[0.82rem] text-[var(--ink-muted)]"
+        style={{ borderColor: "var(--rule-hairline)" }}
+      >
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <p>Screening and educational aid only — not a medical diagnosis.</p>
+          <p className="font-mono-tabular">Apache-2.0 · Nebius AI Cloud + Nemotron-3.5-Super-VL</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

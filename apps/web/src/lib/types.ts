@@ -1,0 +1,191 @@
+export type ProtocolId =
+  | "knee_mini_squat"
+  | "shoulder_abduction"
+  | "sit_to_stand_5x"
+  | "balance_hold";
+
+export type SafetyStatus = "cleared" | "caution" | "stop";
+export type LanguageCode = "en" | "es" | "fr" | "hi" | "ar";
+
+export interface RedFlagIntake {
+  protocol_id: ProtocolId;
+  language: LanguageCode;
+  age_band: string;
+  pain_score: number;
+  acute_trauma_or_pop: boolean;
+  radiating_nerve_symptoms: boolean;
+  calf_swelling_or_warmth: boolean;
+  unapproved_post_op: boolean;
+  patient_note: string;
+  consent_24h_delete: boolean;
+}
+
+export interface PoseQuality {
+  mean_confidence: number;
+  framing_ok: boolean;
+  usable_frame_ratio: number;
+  estimated_error_deg: number;
+  warnings: string[];
+}
+
+export interface PoseMetrics {
+  primary_metric_label: string;
+  left_label: string;
+  right_label: string;
+  left_peak_rom_deg: number;
+  right_peak_rom_deg: number;
+  asymmetry_delta_deg: number;
+  target_band_min_deg: number;
+  target_band_max_deg: number;
+  max_deviation_value: number;
+  max_deviation_label: string;
+  rep_count: number;
+  rep_peaks_sec: number[];
+}
+
+export interface FlaggedEvent {
+  timestamp_sec: number;
+  code: string;
+  label: string;
+  severity: "caution" | "stop";
+  measured_value: number;
+  unit: string;
+  keyframe_id?: string | null;
+}
+
+export interface KeyframeRef {
+  id: string;
+  timestamp_sec: number;
+  reason: string;
+  s3_key: string;
+}
+
+export interface PoseFrame {
+  t: number;
+  conf: number;
+  angles_deg: Record<string, number>;
+  landmarks_2d: Record<string, [number, number]>;
+}
+
+export interface PoseTelemetry {
+  session_id: string;
+  protocol_id: ProtocolId;
+  backend: string;
+  model: string;
+  fps: number;
+  frame_count: number;
+  duration_sec: number;
+  quality: PoseQuality;
+  metrics: PoseMetrics;
+  flagged_events: FlaggedEvent[];
+  keyframes: KeyframeRef[];
+  frames: PoseFrame[];
+}
+
+export interface Observation {
+  timestamp_sec: number;
+  source: string;
+  finding: string;
+  citation_ids: string[];
+}
+
+export interface EnvironmentHazard {
+  keyframe_id: string;
+  hazard: string;
+  recommendation: string;
+}
+
+export interface DrillRecommendation {
+  title: string;
+  dosage: string;
+  cue: string;
+  citation_id: string;
+}
+
+export interface ClinicalCitation {
+  id: string;
+  title: string;
+  domain: string;
+  url: string;
+  extracted_snippet: string;
+}
+
+export interface ClinicalAssessment {
+  safety_status: SafetyStatus;
+  red_flag_override: boolean;
+  triggered_flags: string[];
+  headline: string;
+  plain_language_summary: string;
+  translations: Record<string, string>;
+  observations: Observation[];
+  environment_hazards: EnvironmentHazard[];
+  drills: DrillRecommendation[];
+  citations: ClinicalCitation[];
+  clinician_questions: string[];
+  disclaimer: string;
+}
+
+export interface PipelineTrace {
+  session_id: string;
+  total_ms: number;
+  is_synthetic_demo: boolean;
+  storage: {
+    bucket: string;
+    raw_key: string;
+    expires_at: string;
+  };
+  compute: {
+    backend: string;
+    job_id: string;
+    preset: string;
+    provision_ms: number;
+    run_ms: number;
+    est_cost_usd: number;
+  };
+  token_factory: Array<{
+    role: string;
+    model: string;
+    keyframes: number;
+    latency_ms: number;
+    input_tokens: number;
+    output_tokens: number;
+  }>;
+  tavily: {
+    domains: string[];
+    search_hits: number;
+    extracted_pages: number;
+  };
+  composio: Array<{
+    tool: string;
+    mode: string;
+    status: string;
+    external_url?: string | null;
+  }>;
+}
+
+export interface ReferenceCaseSummary {
+  id: string;
+  case_code: string;
+  title: string;
+  protocol_id: ProtocolId;
+  protocol_name: string;
+  safety_status: SafetyStatus;
+  red_flag_override: boolean;
+  is_synthetic_demo: boolean;
+  headline_metric: string;
+  summary: string;
+  duration_sec: number;
+}
+
+export interface SessionDetail {
+  id: string;
+  case_code: string;
+  title: string;
+  protocol_name: string;
+  is_reference_case: boolean;
+  is_synthetic_demo: boolean;
+  intake: RedFlagIntake;
+  telemetry: PoseTelemetry;
+  assessment: ClinicalAssessment;
+  trace: PipelineTrace;
+}
