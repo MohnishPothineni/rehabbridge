@@ -147,6 +147,56 @@ def _directions_url(address: str, lat: float, lon: float) -> str:
     return f"https://www.google.com/maps/dir/?api=1&destination={dest}"
 
 
+_ACRONYM_MAP = {
+    "llc": "LLC",
+    "llp": "LLP",
+    "pllc": "PLLC",
+    "pc": "PC",
+    "pa": "PA",
+    "md": "MD",
+    "do": "DO",
+    "pt": "PT",
+    "dpt": "DPT",
+    "ot": "OT",
+    "otr": "OTR",
+    "atc": "ATC",
+    "ocs": "OCS",
+    "mba": "MBA",
+    "frcsc": "FRCSC",
+    "d.p.t.": "D.P.T.",
+    "p.t.": "P.T.",
+    "m.d.": "M.D.",
+}
+
+
+def _clean_provider_name(raw: str) -> str:
+    cleaned = raw.title() if raw.isupper() else raw
+    def repl(match: re.Match[str]) -> str:
+        token = match.group(0)
+        return _ACRONYM_MAP.get(token.lower(), token)
+    return re.sub(r"\b(?:[A-Za-z]\.){2,}[A-Za-z]\.?|\b[A-Za-z]{2,5}\b", repl, cleaned)
+
+
+def _normalize_http_url(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    val = str(raw).strip()
+    if not val:
+        return None
+    if val.startswith(("http://", "https://")):
+        return val
+    if "." in val and " " not in val:
+        return f"https://{val}"
+    return None
+
+
+def _search_website_url(name: str, address: str) -> str:
+    parts = address.split(",")
+    locality = ", ".join(p.strip() for p in parts[1:] if p.strip()) if len(parts) > 1 else address
+    q = quote_plus(f'"{name}" {locality}'.strip())
+    return f"https://www.google.com/search?q={q}"
+
+
 def _ring_offset(center_lat: float, center_lon: float, idx: int) -> tuple[float, float]:
     """Deterministic small non-overlapping ring when street geocoding misses."""
     radius_km = 0.35 + (idx % 4) * 0.22
@@ -202,14 +252,26 @@ def _extract_nppes_provider(
     )
     tax_desc = str(primary_tax.get("desc") or "").strip() or "Licensed Rehab Clinician"
     category = _categorize_taxonomy(tax_desc, fallback_category)
+    clean_name = _clean_provider_name(name)
+    website_url: str | None = None
+    for ep in item.get("endpoints") or []:
+        if isinstance(ep, dict):
+            ep_url = _normalize_http_url(ep.get("endpoint"))
+            if ep_url and ep_url.startswith(("http://", "https://")):
+                website_url = ep_url
+                break
+    profile_url = f"https://npiregistry.cms.hhs.gov/provider-view/{npi}" if npi else None
     return {
-        "id": f"npi-{npi}" if npi else re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"),
+        "id": f"npi-{npi}" if npi else re.sub(r"[^a-z0-9]+", "-", clean_name.lower()).strip("-"),
         "npi": npi or None,
-        "name": name.title() if name.isupper() else name,
+        "name": clean_name,
         "specialty": tax_desc,
         "category": category,
         "phone": phone,
         "address": full_addr,
+        "website_url": website_url,
+        "search_website_url": _search_website_url(clean_name, full_addr),
+        "profile_url": profile_url,
     }
 
 
@@ -472,6 +534,7 @@ class LiveClinicianDirectoryAdapter:
             postcode = str(tags.get("addr:postcode") or "").strip()
             address = ", ".join(p for p in (street, city, postcode) if p).strip() or f"{float(lat):.4f}, {float(lon):.4f}"
             phone = _format_phone(tags.get("phone") or tags.get("contact:phone"))
+            website_url = _normalize_http_url(tags.get("website") or tags.get("contact:website"))
             dist = haversine_km(center_lat, center_lon, float(lat), float(lon))
             results.append(
                 ClinicianResult(
@@ -487,6 +550,9 @@ class LiveClinicianDirectoryAdapter:
                     source="openstreetmap",
                     npi=None,
                     directions_url=_directions_url(address, float(lat), float(lon)),
+                    website_url=website_url,
+                    search_website_url=_search_website_url(name, address),
+                    profile_url=None,
                 )
             )
         results.sort(key=lambda c: c.distance_km)
@@ -559,6 +625,9 @@ class LiveClinicianDirectoryAdapter:
                                 source="cms_nppes",
                                 npi=prov["npi"],
                                 directions_url=_directions_url(prov["address"], plat, plon),
+                                website_url=prov["website_url"],
+                                search_website_url=prov["search_website_url"],
+                                profile_url=prov["profile_url"],
                             )
                         )
                     clinicians.sort(key=lambda c: c.distance_km)
@@ -620,6 +689,9 @@ class LocalDemoClinicianAdapter:
                 source="offline_demo",
                 npi=None,
                 directions_url=_directions_url("645 5th St, San Francisco, CA 94107", c_lat + 0.008, c_lon - 0.004),
+                website_url=None,
+                search_website_url=_search_website_url("Bayfront Physical Therapy", "645 5th St, San Francisco, CA 94107"),
+                profile_url=None,
             ),
             ClinicianResult(
                 id="demo-clinic-2",
@@ -634,6 +706,9 @@ class LocalDemoClinicianAdapter:
                 source="offline_demo",
                 npi=None,
                 directions_url=_directions_url("1200 18th St, San Francisco, CA 94107", c_lat - 0.005, c_lon + 0.007),
+                website_url=None,
+                search_website_url=_search_website_url("Harbor Orthopedic & Urgent Evaluation", "1200 18th St, San Francisco, CA 94107"),
+                profile_url=None,
             ),
         ]
         return NearbyCliniciansResponse(

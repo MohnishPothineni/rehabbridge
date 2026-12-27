@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Calendar, ExternalLink, MapPin, Navigation, Phone, Search, X } from "lucide-react";
+import { Calendar, ExternalLink, Globe, MapPin, Navigation, Phone, Search, X } from "lucide-react";
 import { fetchNearbyClinicians } from "@/lib/api";
 import { getUiStrings } from "@/lib/i18n";
 import type {
@@ -465,6 +465,48 @@ export function ClinicianLocator({
                             <span>{t.directionsLabel}</span>
                             <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
                           </a>
+
+                          {clinic.website_url ? (
+                            <a
+                              href={clinic.website_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--status-active)] no-underline hover:bg-[var(--tray-bg)]"
+                              style={{ borderColor: "var(--rule-hairline)" }}
+                            >
+                              <Globe className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              <span>{t.websiteLabel}</span>
+                              <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                            </a>
+                          ) : clinic.search_website_url ? (
+                            <a
+                              href={clinic.search_website_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
+                              style={{ borderColor: "var(--rule-hairline)" }}
+                            >
+                              <Globe className="h-3.5 w-3.5 text-[var(--status-active)]" strokeWidth={1.75} />
+                              <span>{t.findWebsiteLabel}</span>
+                              <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                            </a>
+                          ) : null}
+
+                          {clinic.profile_url && (
+                            <a
+                              href={clinic.profile_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex min-h-[44px] items-center gap-1 rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
+                              style={{ borderColor: "var(--rule-hairline)" }}
+                            >
+                              <span>{t.npiProfileLabel}</span>
+                              <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                            </a>
+                          )}
 
                           <button
                             type="button"

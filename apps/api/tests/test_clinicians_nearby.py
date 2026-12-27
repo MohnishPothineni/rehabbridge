@@ -15,6 +15,7 @@ from cases_data import REFERENCE_CASES
 from clinicians_client import (
     LiveClinicianDirectoryAdapter,
     LocalDemoClinicianAdapter,
+    _clean_provider_name,
     resolve_specialty_plan,
 )
 from composio_adapter import LocalDemoComposioAdapter, build_calendar_arguments
@@ -26,6 +27,10 @@ from token_factory import LocalTokenFactoryAdapter
 
 
 def test_resolve_specialty_plan_matches_protocol_and_urgent_override() -> None:
+    assert _clean_provider_name("ADVANCED PHYSICAL THERAPY, LLC") == "Advanced Physical Therapy, LLC"
+    assert _clean_provider_name("PEDRO CAMARGO, PT") == "Pedro Camargo, PT"
+    assert _clean_provider_name("Amanda Chu, Pt, Dpt") == "Amanda Chu, PT, DPT"
+
     knee = resolve_specialty_plan("knee_mini_squat")
     assert knee.default_category == "physical_therapy"
     assert "Orthopedic" in knee.focus
@@ -192,6 +197,9 @@ def test_live_adapter_nppes_location_priority_census_and_ring_fallback() -> None
     assert "645 5TH ST" in alpha.address
     assert "PO BOX" not in alpha.address
     assert alpha.phone == "(415) 777-5009"
+    assert alpha.name == "Alpha Ortho PT"
+    assert alpha.profile_url == "https://npiregistry.cms.hhs.gov/provider-view/1111111111"
+    assert alpha.search_website_url and "google.com/search" in alpha.search_website_url
     assert alpha.lat == 37.7757
     assert alpha.lon == -122.3976
 
@@ -231,6 +239,7 @@ def test_live_adapter_overpass_fallback_for_non_us() -> None:
                                 "name": "Westminster Physio",
                                 "healthcare": "physiotherapist",
                                 "phone": "+44 20 7946 0000",
+                                "website": "westminster-physio.example.uk",
                                 "addr:street": "Victoria St",
                                 "addr:city": "London",
                             },
@@ -257,6 +266,8 @@ def test_live_adapter_overpass_fallback_for_non_us() -> None:
     assert len(res.clinicians) == 1
     assert res.clinicians[0].name == "Westminster Physio"
     assert res.clinicians[0].phone == "+44 20 7946 0000"
+    assert res.clinicians[0].website_url == "https://westminster-physio.example.uk"
+    assert res.clinicians[0].profile_url is None
 
 
 def test_nearby_endpoint_validation_unknown_location_and_zero_db_writes(tmp_path: Path) -> None:

@@ -343,6 +343,9 @@ class ClinicianResult(BaseModel):
     source: Literal["cms_nppes", "openstreetmap", "offline_demo"]
     npi: Optional[str] = None
     directions_url: str
+    website_url: Optional[str] = None
+    search_website_url: Optional[str] = None
+    profile_url: Optional[str] = None
 
 
 class FallbackDirectoryLink(BaseModel):

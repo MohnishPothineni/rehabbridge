@@ -20,6 +20,9 @@ const MOCK_CLINICIANS = {
       source: "cms_nppes",
       npi: "1001",
       directions_url: "https://www.google.com/maps/dir/?api=1&destination=645+5th+St",
+      website_url: "https://acept-example.org",
+      search_website_url: "https://www.google.com/search?q=Ace+Physical+Therapy+San+Francisco",
+      profile_url: "https://npiregistry.cms.hhs.gov/provider-view/1001",
     },
     {
       id: "npi-1002",
@@ -34,6 +37,9 @@ const MOCK_CLINICIANS = {
       source: "cms_nppes",
       npi: "1002",
       directions_url: "https://www.google.com/maps/dir/?api=1&destination=1200+18th+St",
+      website_url: null,
+      search_website_url: "https://www.google.com/search?q=Harbor+Orthopedic+San+Francisco",
+      profile_url: "https://npiregistry.cms.hhs.gov/provider-view/1002",
     },
   ],
   notice:
@@ -118,6 +124,12 @@ test.describe("Find Care Near Me interactive clinician map popup", () => {
     );
     await expect(page.locator('a[href="tel:4157775009"]')).toBeVisible();
     await expect(page.locator('a[href*="google.com/maps/dir"]').first()).toBeVisible();
+    await expect(page.locator('a[href="https://acept-example.org"]')).toContainText("Website");
+    await expect(page.getByRole("link", { name: "Find website" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "NPI Profile" }).first()).toHaveAttribute(
+      "href",
+      "https://npiregistry.cms.hhs.gov/provider-view/1001",
+    );
 
     // Schedule reminder for first clinic
     await page

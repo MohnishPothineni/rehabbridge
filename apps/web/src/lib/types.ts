@@ -330,6 +330,9 @@ export interface ClinicianResult {
   source: "cms_nppes" | "openstreetmap" | "offline_demo";
   npi: string | null;
   directions_url: string;
+  website_url?: string | null;
+  search_website_url?: string | null;
+  profile_url?: string | null;
 }
 
 export interface FallbackDirectoryLink {

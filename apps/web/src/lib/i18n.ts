@@ -186,6 +186,9 @@ export interface UiStrings {
     callLabel: string;
     phoneUnlisted: string;
     directionsLabel: string;
+    websiteLabel: string;
+    findWebsiteLabel: string;
+    npiProfileLabel: string;
     scheduleVisitBtn: string;
     scheduledBtn: string;
     emptyState: string;
@@ -419,6 +422,9 @@ const EN: UiStrings = {
     callLabel: "Call",
     phoneUnlisted: "Phone unlisted",
     directionsLabel: "Directions",
+    websiteLabel: "Website",
+    findWebsiteLabel: "Find website",
+    npiProfileLabel: "NPI Profile",
     scheduleVisitBtn: "Schedule visit reminder",
     scheduledBtn: "Reminder added",
     emptyState:
@@ -654,6 +660,9 @@ const ES: UiStrings = {
     callLabel: "Llamar",
     phoneUnlisted: "Sin teléfono",
     directionsLabel: "Cómo llegar",
+    websiteLabel: "Sitio web",
+    findWebsiteLabel: "Buscar sitio web",
+    npiProfileLabel: "Perfil NPI",
     scheduleVisitBtn: "Programar recordatorio",
     scheduledBtn: "Recordatorio agregado",
     emptyState:
@@ -889,6 +898,9 @@ const FR: UiStrings = {
     callLabel: "Appeler",
     phoneUnlisted: "Téléphone absent",
     directionsLabel: "Itinéraire",
+    websiteLabel: "Site web",
+    findWebsiteLabel: "Chercher le site",
+    npiProfileLabel: "Profil NPI",
     scheduleVisitBtn: "Planifier un rappel",
     scheduledBtn: "Rappel ajouté",
     emptyState:
@@ -1124,6 +1136,9 @@ const HI: UiStrings = {
     callLabel: "कॉल करें",
     phoneUnlisted: "नंबर उपलब्ध नहीं",
     directionsLabel: "दिशा-निर्देश",
+    websiteLabel: "वेबसाइट",
+    findWebsiteLabel: "वेबसाइट खोजें",
+    npiProfileLabel: "NPI प्रोफ़ाइल",
     scheduleVisitBtn: "विज़िट रिमाइंडर सेट करें",
     scheduledBtn: "रिमाइंडर जोड़ा गया",
     emptyState:
@@ -1359,6 +1374,9 @@ const AR: UiStrings = {
     callLabel: "اتصال",
     phoneUnlisted: "الهاتف غير مدرج",
     directionsLabel: "الاتجاهات",
+    websiteLabel: "الموقع",
+    findWebsiteLabel: "ابحث عن الموقع",
+    npiProfileLabel: "ملف NPI",
     scheduleVisitBtn: "جدولة تذكير بالزيارة",
     scheduledBtn: "تمت الإضافة",
     emptyState:
