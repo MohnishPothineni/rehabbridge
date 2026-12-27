@@ -157,6 +157,7 @@ def create_app(
         for fallback_key in (
             f"sessions/{session_id}/input.mp4",
             f"sessions/{session_id}/input.mov",
+            f"sessions/{session_id}/input.webm",
         ):
             if fallback_key not in candidates:
                 candidates.append(fallback_key)

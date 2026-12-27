@@ -20,12 +20,14 @@ import {
   ShieldAlert,
   Trash2,
   Upload,
+  Video,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { useAccessibility } from "./AccessibilityProvider";
 import { AngleTraceChart } from "./AngleTraceChart";
 import { BoardHeader } from "./BoardHeader";
+import { CameraRecorderModal } from "./CameraRecorderModal";
 import { ClinicianLocator } from "./ClinicianLocator";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
@@ -74,11 +76,12 @@ const PRE_ANALYSIS_STAGES = new Set([
 
 function resolveVideoMime(file: File): string | null {
   const raw = file.type.split(";", 1)[0].trim().toLowerCase();
-  if (raw === "video/mp4" || raw === "video/quicktime") return raw;
+  if (raw === "video/mp4" || raw === "video/quicktime" || raw === "video/webm") return raw;
   if (raw === "") {
     const lower = file.name.toLowerCase();
     if (lower.endsWith(".mp4")) return "video/mp4";
     if (lower.endsWith(".mov")) return "video/quicktime";
+    if (lower.endsWith(".webm")) return "video/webm";
   }
   return null;
 }
@@ -124,6 +127,12 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const closeClinicianModal = useCallback(() => {
     setClinicianModalOpen(false);
     requestAnimationFrame(() => openClinicianBtnRef.current?.focus());
+  }, []);
+  const [recorderOpen, setRecorderOpen] = useState(false);
+  const openRecorderBtnRef = useRef<HTMLButtonElement | null>(null);
+  const closeRecorder = useCallback(() => {
+    setRecorderOpen(false);
+    requestAnimationFrame(() => openRecorderBtnRef.current?.focus());
   }, []);
   const [copiedLink, setCopiedLink] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState("");
@@ -343,7 +352,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
       setSelectedFile(null);
       setSelectedMime(null);
       setUploadError(
-        `Unsupported file "${file.name}". Only MP4 or MOV video clips are accepted.`,
+        `Unsupported file "${file.name}". Only MP4 or MOV (or recorded WebM) video clips are accepted.`,
       );
       return;
     }
@@ -363,6 +372,14 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     }
     setSelectedFile(file);
     setSelectedMime(mime);
+  };
+
+  const handleRecordedClip = (file: File, mime: string) => {
+    setUploadError(null);
+    setUploadedClip(null);
+    setSelectedFile(file);
+    setSelectedMime(mime);
+    closeRecorder();
   };
 
   const handleUpload = async () => {
@@ -621,7 +638,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   useEffect(() => {
     if (isStop || duration <= 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (traceOpen || clinicianModalOpen) return;
+      if (traceOpen || clinicianModalOpen || recorderOpen) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -655,7 +672,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [clinicianModalOpen, duration, isStop, seekTo, session.telemetry.flagged_events, traceOpen]);
+  }, [clinicianModalOpen, duration, isStop, recorderOpen, seekTo, session.telemetry.flagged_events, traceOpen]);
 
   const currentFrame = interpolatePoseFrame(frames, currentTime);
 
@@ -1276,7 +1293,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       ref={fileInputRef}
                       id="video-upload-input"
                       type="file"
-                      accept="video/mp4,video/quicktime,.mp4,.mov"
+                      accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
                       onChange={handleFileChange}
                       className="sr-only"
                     />
@@ -1288,6 +1305,17 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       <Upload className="h-4 w-4 text-[var(--status-active)]" strokeWidth={2} />
                       <span>{uploadedClip ? t.studio.replaceClip : t.studio.chooseClip}</span>
                     </label>
+                    <button
+                      ref={openRecorderBtnRef}
+                      type="button"
+                      data-testid="open-camera-recorder-btn"
+                      onClick={() => setRecorderOpen(true)}
+                      className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-[3px] border-[1.5px] bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--status-active)] transition-colors duration-150 hover:bg-[var(--status-active-tint)]"
+                      style={{ borderColor: "var(--status-active)" }}
+                    >
+                      <Video className="h-4 w-4" strokeWidth={2} />
+                      <span>{t.recorder.openBtn}</span>
+                    </button>
                     {selectedFile && (
                       <span className="font-mono-tabular text-[0.82rem] text-[var(--ink-muted)]">
                         {selectedFile.name} · {formatMb(selectedFile.size)}
@@ -2658,6 +2686,14 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
         isStop={isStop}
         onScheduleClinic={handleScheduleClinicVisit}
         calendarBusy={careBusy}
+      />
+
+      <CameraRecorderModal
+        open={recorderOpen}
+        onClose={closeRecorder}
+        protocolId={session.telemetry.protocol_id}
+        protocolName={session.protocol_name}
+        onClipReady={handleRecordedClip}
       />
     </div>
   );

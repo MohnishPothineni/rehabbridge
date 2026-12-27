@@ -17,6 +17,7 @@ MAX_UPLOAD_BYTES = 30 * 1024 * 1024  # 30 MiB (31,457,280 bytes)
 ALLOWED_VIDEO_CONTENT_TYPES: dict[str, str] = {
     "video/mp4": "mp4",
     "video/quicktime": "mov",
+    "video/webm": "webm",
 }
 SESSION_ID_RE = re.compile(r"^s_[A-Za-z0-9_-]{8,64}$")
 PRESIGN_TTL_SEC = 600  # 10 minutes
@@ -74,7 +75,7 @@ def validate_upload_size(size_bytes: int) -> None:
 def session_input_key(session_id: str, ext: str) -> str:
     """Build the session-scoped raw video key (never under protected cases/)."""
     prefix = validate_session_prefix(session_id)
-    if ext not in ("mp4", "mov"):
+    if ext not in ("mp4", "mov", "webm"):
         raise UnsupportedMediaTypeError(f"Unsupported video extension '{ext}'.")
     return f"{prefix}input.{ext}"
 
@@ -263,7 +264,7 @@ class LocalDiskStorageAdapter:
         expected_mime: str,
     ) -> Path:
         validate_session_prefix(session_id)
-        if filename not in ("input.mp4", "input.mov"):
+        if filename not in ("input.mp4", "input.mov", "input.webm"):
             raise UploadVerificationError("Invalid target filename.")
         if expires < int(time.time()):
             raise UploadVerificationError("Signed upload URL has expired.")

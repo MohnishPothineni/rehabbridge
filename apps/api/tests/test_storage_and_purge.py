@@ -35,7 +35,14 @@ class FakeStorageAdapter:
 
     def presign_upload(self, session_id: str, content_type: str, size_bytes: int) -> dict:
         self.presign_calls.append((session_id, content_type, size_bytes))
-        ext = "mov" if content_type == "video/quicktime" else "mp4"
+        norm_ct = content_type.split(";", 1)[0].strip().lower()
+        ext = (
+            "mov"
+            if norm_ct == "video/quicktime"
+            else "webm"
+            if norm_ct == "video/webm"
+            else "mp4"
+        )
         return {
             "session_id": session_id,
             "bucket": "rehabbridge-test-bucket",
@@ -113,6 +120,8 @@ def _create_safe_session(client: TestClient) -> str:
         ("video/mp4", "mp4"),
         ("video/mp4; codecs=avc1", "mp4"),
         ("video/quicktime", "mov"),
+        ("video/webm", "webm"),
+        ("video/webm; codecs=vp9", "webm"),
     ],
 )
 def test_upload_url_accepts_mp4_and_mov_and_persists_trace(
@@ -166,11 +175,11 @@ def test_upload_url_rejects_oversized_nonpositive_and_unsupported_types(tmp_path
     )
     assert neg_bytes.status_code == 422
 
-    bad_webm = client.post(
+    bad_avi = client.post(
         f"/api/sessions/{session_id}/upload-url",
-        json={"content_type": "video/webm", "size_bytes": 512},
+        json={"content_type": "video/x-msvideo", "size_bytes": 512},
     )
-    assert bad_webm.status_code == 415
+    assert bad_avi.status_code == 415
 
     bad_png = client.post(
         f"/api/sessions/{session_id}/upload-url",

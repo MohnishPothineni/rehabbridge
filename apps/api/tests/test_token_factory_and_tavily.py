@@ -21,8 +21,51 @@ from tavily_client import (
     APPROVED_CLINICAL_DOMAINS,
     LocalClinicalTavilyAdapter,
     TavilyClinicalAdapter,
+    _clean_citation_title,
     is_approved_clinical_url,
 )
+
+
+def test_tavily_prefers_html_over_pdf_and_cleans_raw_pdf_url_titles() -> None:
+    class _FakeTavily:
+        def search(self, **kwargs):
+            return {
+                "results": [
+                    {
+                        "url": "https://www.nhs.uk/docs/knee-red-flags.pdf",
+                        "title": "https://www.nhs.uk/docs/knee-red-flags.pdf",
+                        "content": "PDF red flags summary.",
+                    },
+                    {
+                        "url": "https://medlineplus.gov/kneeinjuriesanddisorders.html",
+                        "title": "Knee Injuries and Disorders",
+                        "content": "HTML clinical page 1.",
+                    },
+                    {
+                        "url": "https://www.nhs.uk/conditions/knee-pain/",
+                        "title": "Knee pain - NHS",
+                        "content": "HTML clinical page 2.",
+                    },
+                ]
+            }
+
+        def extract(self, urls, extract_depth="basic"):
+            return {"results": [{"url": u, "raw_content": f"Extracted {u}"} for u in urls]}
+
+    adapter = TavilyClinicalAdapter(client=_FakeTavily())
+    res = adapter.retrieve_clinical_guidance("knee pain", "knee_mini_squat")
+    assert [c.url for c in res.citations] == [
+        "https://medlineplus.gov/kneeinjuriesanddisorders.html",
+        "https://www.nhs.uk/conditions/knee-pain/",
+    ]
+    assert (
+        _clean_citation_title(
+            "https://gps.cityandhackneyccg.nhs.uk/docs/acute-knee-red-flags.pdf",
+            "https://gps.cityandhackneyccg.nhs.uk/docs/acute-knee-red-flags.pdf",
+            "nhs.uk",
+        )
+        == "Acute Knee Red Flags (nhs.uk PDF)"
+    )
 from token_factory import (
     LocalTokenFactoryAdapter,
     NEBIUS_TOKEN_FACTORY_BASE_URL,

@@ -32,13 +32,13 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
 def _find_input_video(session_dir: Path) -> Path:
     existing = [
         candidate
-        for name in ("input.mp4", "input.mov")
+        for name in ("input.mp4", "input.mov", "input.webm")
         if (candidate := session_dir / name).exists()
     ]
     if existing:
         return max(existing, key=lambda p: p.stat().st_mtime)
     raise FileNotFoundError(
-        f"No input.mp4 or input.mov found inside {session_dir}."
+        f"No input.mp4, input.mov, or input.webm found inside {session_dir}."
     )
 
 

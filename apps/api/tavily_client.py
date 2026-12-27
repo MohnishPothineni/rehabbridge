@@ -48,6 +48,31 @@ def is_approved_clinical_url(url: str) -> tuple[bool, str]:
     return False, host
 
 
+def _is_pdf_url(url: str) -> bool:
+    try:
+        return urlparse(url.strip()).path.lower().endswith(".pdf")
+    except Exception:
+        return False
+
+
+def _clean_citation_title(raw_title: str | None, url: str, domain: str) -> str:
+    cleaned = " ".join(str(raw_title or "").split()).strip()
+    if cleaned and not cleaned.lower().startswith(("http://", "https://")) and not cleaned.lower().endswith(".pdf"):
+        return cleaned
+    try:
+        path = urlparse(url.strip()).path
+    except Exception:
+        path = ""
+    stem = path.rsplit("/", 1)[-1]
+    if stem.lower().endswith(".pdf"):
+        stem = stem[:-4]
+    words = [w for w in stem.replace("-", " ").replace("_", " ").split() if w]
+    if words:
+        label = " ".join(words).title()
+        return f"{label} ({domain} PDF)" if _is_pdf_url(url) else label
+    return f"Clinical guidance ({domain})"
+
+
 def _clip_snippet(text: str, max_chars: int = 260) -> str:
     cleaned = " ".join(text.split())
     if len(cleaned) <= max_chars:
@@ -217,7 +242,7 @@ class TavilyClinicalAdapter:
             topic="general",
             include_domains=list(APPROVED_CLINICAL_DOMAINS),
             include_domains_mode="restrict",
-            max_results=4,
+            max_results=6,
         )
         raw_results = search_res.get("results", []) if isinstance(search_res, dict) else []
 
@@ -228,6 +253,8 @@ class TavilyClinicalAdapter:
             if ok:
                 approved_hits.append((item, matched_domain))
 
+        # Prefer HTML web pages over PDF files while preserving Tavily rank within each group.
+        approved_hits.sort(key=lambda pair: 1 if _is_pdf_url(str(pair[0].get("url") or "")) else 0)
         top_two = approved_hits[:2]
         urls_to_extract: list[str] = []
         extracted_map: dict[str, str] = {}
@@ -256,7 +283,7 @@ class TavilyClinicalAdapter:
 
         for item, matched_domain in top_two:
             url = str(item["url"])
-            title = str(item.get("title") or matched_domain)
+            title = _clean_citation_title(item.get("title"), url, matched_domain)
             full_text = extracted_map.get(url) or str(item.get("content") or "")
             prefix = DOMAIN_PREFIX_MAP.get(matched_domain, "CLIN")
             prefix_counts[prefix] = prefix_counts.get(prefix, 0) + 1

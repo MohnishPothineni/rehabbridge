@@ -196,6 +196,25 @@ export interface UiStrings {
     fallbackHeading: string;
     summaryJumpBtn: string;
   };
+  recorder: {
+    openBtn: string;
+    modalTitle: string;
+    framingCue: string;
+    startBtn: string;
+    stopBtn: string;
+    countdownLabel: string;
+    instantLabel: string;
+    flipCameraBtn: string;
+    rearCamera: string;
+    frontCamera: string;
+    framingToggle: string;
+    voiceCueToggle: string;
+    useClipBtn: string;
+    retakeBtn: string;
+    permissionError: string;
+    unsupportedError: string;
+    maxDurationNote: string;
+  };
 }
 
 const EN: UiStrings = {
@@ -433,6 +452,27 @@ const EN: UiStrings = {
       "Location permission was unavailable. Enter a ZIP code or city instead.",
     fallbackHeading: "Official directories",
     summaryJumpBtn: "Find a physical therapist or clinic near me",
+  },
+  recorder: {
+    openBtn: "Record with camera",
+    modalTitle: "Record movement clip",
+    framingCue: "Keep head to ankles inside the guide box (6–8 ft back)",
+    startBtn: "Start recording",
+    stopBtn: "Stop recording",
+    countdownLabel: "5s countdown",
+    instantLabel: "Instant",
+    flipCameraBtn: "Switch camera",
+    rearCamera: "Rear camera",
+    frontCamera: "Front camera",
+    framingToggle: "Framing guide",
+    voiceCueToggle: "Spoken cues",
+    useClipBtn: "Use this clip",
+    retakeBtn: "Retake",
+    permissionError:
+      "Camera access was denied or no camera was detected. Grant permission or use Choose MP4 or MOV clip instead.",
+    unsupportedError:
+      "In-browser recording is unavailable in this browser. Use Choose MP4 or MOV clip instead.",
+    maxDurationNote: "720p · max 30s (stays under 30 MB)",
   },
 };
 
@@ -672,6 +712,27 @@ const ES: UiStrings = {
     fallbackHeading: "Directorios oficiales",
     summaryJumpBtn: "Buscar fisioterapeuta o clínica cerca de mí",
   },
+  recorder: {
+    openBtn: "Grabar con cámara",
+    modalTitle: "Grabar clip de movimiento",
+    framingCue: "Mantenga de la cabeza a los tobillos dentro del recuadro (2–2,5 m)",
+    startBtn: "Iniciar grabación",
+    stopBtn: "Detener grabación",
+    countdownLabel: "Cuenta de 5 s",
+    instantLabel: "Inmediato",
+    flipCameraBtn: "Cambiar cámara",
+    rearCamera: "Cámara trasera",
+    frontCamera: "Cámara frontal",
+    framingToggle: "Guía de encuadre",
+    voiceCueToggle: "Avisos por voz",
+    useClipBtn: "Usar este clip",
+    retakeBtn: "Repetir",
+    permissionError:
+      "Se denegó el acceso a la cámara o no se detectó ninguna. Conceda permiso o elija un archivo MP4/MOV.",
+    unsupportedError:
+      "La grabación en el navegador no está disponible. Use Elegir clip MP4 o MOV.",
+    maxDurationNote: "720p · máx. 30 s (menos de 30 MB)",
+  },
 };
 
 const FR: UiStrings = {
@@ -909,6 +970,27 @@ const FR: UiStrings = {
       "Localisation refusée. Saisissez un code postal ou une ville.",
     fallbackHeading: "Annuaires officiels",
     summaryJumpBtn: "Trouver un kinésithérapeute ou une clinique",
+  },
+  recorder: {
+    openBtn: "Filmer avec la caméra",
+    modalTitle: "Enregistrer le mouvement",
+    framingCue: "Gardez la tête aux chevilles dans le cadre (2–2,5 m)",
+    startBtn: "Démarrer l'enregistrement",
+    stopBtn: "Arrêter l'enregistrement",
+    countdownLabel: "Décompte 5 s",
+    instantLabel: "Immédiat",
+    flipCameraBtn: "Changer caméra",
+    rearCamera: "Caméra arrière",
+    frontCamera: "Caméra avant",
+    framingToggle: "Guide de cadrage",
+    voiceCueToggle: "Signaux vocaux",
+    useClipBtn: "Utiliser ce clip",
+    retakeBtn: "Reprendre",
+    permissionError:
+      "Accès caméra refusé ou aucune caméra détectée. Autorisez la caméra ou choisissez un clip MP4/MOV.",
+    unsupportedError:
+      "L'enregistrement intégré est indisponible dans ce navigateur. Utilisez un clip MP4/MOV.",
+    maxDurationNote: "720p · max 30 s (sous 30 Mo)",
   },
 };
 
@@ -1148,6 +1230,27 @@ const HI: UiStrings = {
     fallbackHeading: "आधिकारिक निर्देशिकाएँ",
     summaryJumpBtn: "मेरे पास फ़िज़ियोथेरेपिस्ट या क्लिनिक खोजें",
   },
+  recorder: {
+    openBtn: "कैमरे से रिकॉर्ड करें",
+    modalTitle: "मूवमेंट क्लिप रिकॉर्ड करें",
+    framingCue: "सिर से टखनों तक गाइड बॉक्स के अंदर रहें (6–8 फ़ीट दूर)",
+    startBtn: "रिकॉर्डिंग शुरू करें",
+    stopBtn: "रिकॉर्डिंग रोकें",
+    countdownLabel: "5 सेकंड उलटी गिनती",
+    instantLabel: "तुरंत",
+    flipCameraBtn: "कैमरा बदलें",
+    rearCamera: "रियर कैमरा",
+    frontCamera: "फ़्रंट कैमरा",
+    framingToggle: "फ़्रेमिंग गाइड",
+    voiceCueToggle: "बोलकर संकेत",
+    useClipBtn: "यह क्लिप उपयोग करें",
+    retakeBtn: "दोबारा लें",
+    permissionError:
+      "कैमरा अनुमति नहीं मिली या कैमरा नहीं मिला। अनुमति दें या MP4/MOV फ़ाइल चुनें।",
+    unsupportedError:
+      "इस ब्राउज़र में इन-ब्राउज़र रिकॉर्डिंग उपलब्ध नहीं है। MP4/MOV फ़ाइल चुनें।",
+    maxDurationNote: "720p · अधिकतम 30 सेकंड (30 MB से कम)",
+  },
 };
 
 const AR: UiStrings = {
@@ -1385,6 +1488,27 @@ const AR: UiStrings = {
       "تعذّر الوصول للموقع. أدخل الرمز البريدي أو المدينة بدلاً من ذلك.",
     fallbackHeading: "الدلائل الرسمية",
     summaryJumpBtn: "ابحث عن أخصائي علاج طبيعي أو عيادة قريبة",
+  },
+  recorder: {
+    openBtn: "تسجيل بالكاميرا",
+    modalTitle: "تسجيل مقطع الحركة",
+    framingCue: "أبقِ جسمك من الرأس إلى الكاحلين داخل الإطار (6–8 أقدام)",
+    startBtn: "بدء التسجيل",
+    stopBtn: "إيقاف التسجيل",
+    countdownLabel: "عدّ تنازلي 5 ث",
+    instantLabel: "فوري",
+    flipCameraBtn: "تبديل الكاميرا",
+    rearCamera: "الخلفية",
+    frontCamera: "الأمامية",
+    framingToggle: "إطار التأطير",
+    voiceCueToggle: "تنبيهات صوتية",
+    useClipBtn: "استخدام هذا المقطع",
+    retakeBtn: "إعادة التصوير",
+    permissionError:
+      "تم رفض إذن الكاميرا أو لم يُعثر على كاميرا. اسمح بالوصول أو اختر ملف MP4/MOV.",
+    unsupportedError:
+      "التسجيل داخل المتصفح غير متوفر هنا. استخدم خيار اختيار ملف MP4/MOV.",
+    maxDurationNote: "720p · حد 30 ثانية (أقل من 30 MB)",
   },
 };
 
