@@ -65,6 +65,17 @@ cd apps/api
   --origin https://your-app.vercel.app
 ```
 
+### 4. Nebius Token Factory & Tavily Grounding
+
+Without `NEBIUS_API_KEY` or `TAVILY_API_KEY`, `apps/api` automatically falls back to deterministic local grounding (`LocalTokenFactoryAdapter` + `LocalClinicalTavilyAdapter`) so tests and demos stay zero-cost.
+
+When live keys are set in your environment, Token Factory connects directly to `https://api.tokenfactory.nebius.com/v1/` (zero third-party routers). Verify active model slugs via:
+
+```bash
+cd apps/api
+.venv/Scripts/python.exe token_factory.py --list-models
+```
+
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).

@@ -1130,6 +1130,51 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
 
                   {tab === "evidence" && (
                     <div className="space-y-6">
+                      {session.assessment.observations.length > 0 && (
+                        <div>
+                          <h2 className="font-display text-[1.2rem] font-bold">
+                            Timestamped 3D & visual findings
+                          </h2>
+                          <ul
+                            data-testid="evidence-observations"
+                            className="mt-3 divide-y border-y"
+                            style={{ borderColor: "var(--rule-hairline)" }}
+                          >
+                            {session.assessment.observations.map((obs, idx) => (
+                              <li key={`${obs.timestamp_sec}-${idx}`} className="py-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => seekTo(obs.timestamp_sec, true)}
+                                    className="font-mono-tabular inline-flex min-h-[36px] cursor-pointer items-center rounded-[2px] border px-2 text-[0.75rem] font-semibold"
+                                    style={{
+                                      borderColor: "var(--status-drift)",
+                                      backgroundColor: "var(--status-drift-tint)",
+                                      color: "var(--status-drift-ink)",
+                                    }}
+                                  >
+                                    {obs.timestamp_sec.toFixed(1)}s
+                                  </button>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {obs.citation_ids.map((cid) => (
+                                      <span
+                                        key={cid}
+                                        className="font-mono-tabular text-[0.75rem] font-semibold text-[var(--status-active)]"
+                                      >
+                                        [{cid}]
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                                <p className="mt-1.5 text-[0.88rem] text-[var(--ink-primary)]">
+                                  {obs.finding}
+                                </p>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
                       <div>
                         <h2 className="font-display text-[1.2rem] font-bold">
                           Recommended low-risk drills

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import secrets
 import threading
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -27,9 +29,12 @@ from schemas import (
     ReferenceCaseSummary,
     SessionDetail,
     StorageTrace,
+    TavilyTrace,
     UploadUrlRequest,
     UploadUrlResponse,
 )
+from tavily_client import APPROVED_CLINICAL_DOMAINS
+from token_factory import MAX_KEYFRAMES
 from storage import (
     InvalidUploadSizeError,
     LocalDiskStorageAdapter,
@@ -100,11 +105,27 @@ def create_app(
 
         session_id = f"s_{secrets.token_urlsafe(12)}"
         gate = evaluate_red_flags(intake)
-        urgent_citations = (
-            ports.tavily.fetch_urgent_triage(intake.protocol_id)
-            if gate.red_flag_override
-            else []
-        )
+        urgent_citations = []
+        tavily_trace_override: TavilyTrace | None = None
+        if gate.red_flag_override:
+            if hasattr(ports.tavily, "retrieve_clinical_guidance"):
+                topic = "shoulder" if intake.protocol_id == "shoulder_abduction" else "knee"
+                try:
+                    g_res = ports.tavily.retrieve_clinical_guidance(
+                        query=f"urgent red flags when to see doctor {topic} pain pop swelling numbness",
+                        protocol_id=intake.protocol_id,
+                        urgent_only=True,
+                    )
+                    urgent_citations = g_res.citations
+                    tavily_trace_override = TavilyTrace(
+                        domains=g_res.domains,
+                        search_hits=g_res.search_hits,
+                        extracted_pages=g_res.extracted_pages,
+                    )
+                except Exception:
+                    urgent_citations = ports.tavily.fetch_urgent_triage(intake.protocol_id)
+            else:
+                urgent_citations = ports.tavily.fetch_urgent_triage(intake.protocol_id)
         detail = build_initial_session_detail(
             session_id=session_id,
             intake=intake,
@@ -112,9 +133,15 @@ def create_app(
             urgent_citations=urgent_citations,
         )
         if gate.red_flag_override:
+            updated_trace = (
+                detail.trace.model_copy(update={"tavily": tavily_trace_override})
+                if tavily_trace_override is not None
+                else detail.trace
+            )
             detail = detail.model_copy(
                 update={
                     "assessment": enforce_post_ai_safety(detail.assessment, gate),
+                    "trace": updated_trace,
                 }
             )
             status = "halted_red_flag"
@@ -336,6 +363,14 @@ def create_app(
                 }
             )
 
+            token_calls = []
+            tavily_trace = TavilyTrace(
+                domains=list(APPROVED_CLINICAL_DOMAINS),
+                search_hits=0,
+                extracted_pages=0,
+            )
+            ai_elapsed_ms = 0
+
             if not telemetry.quality.framing_ok:
                 warning = (
                     telemetry.quality.warnings[0]
@@ -356,36 +391,77 @@ def create_app(
                     clinician_questions=[],
                 )
             else:
-                m = telemetry.metrics
-                has_flags = len(telemetry.flagged_events) > 0
-                summary = (
-                    f"Measured {m.left_label.lower()} {m.left_peak_rom_deg:.1f}° and "
-                    f"{m.right_label.lower()} {m.right_peak_rom_deg:.1f}° "
-                    f"(Δ {m.asymmetry_delta_deg:.1f}° asymmetry, ±{telemetry.quality.estimated_error_deg:.0f}° optical estimate) "
-                    f"across {m.rep_count} detected rep(s)."
+                ai_started = time.monotonic()
+                gate = evaluate_red_flags(detail.intake)
+
+                on_stage(
+                    {
+                        "stage": "tavily_retrieval",
+                        "status": "RUNNING",
+                        "detail": "Retrieving domain-locked public-health clinical guidelines",
+                        "nebius_job_id": result.job_id,
+                        "ts": utc_now_iso(),
+                    }
                 )
-                headline = (
-                    f"Right/left knee delta {m.asymmetry_delta_deg:.1f}° — movement review ready."
-                    if has_flags
-                    else f"Balanced flexion range (Δ {m.asymmetry_delta_deg:.1f}°) — review ready."
+                query_res = ports.token_factory.generate_clinical_query(detail.intake, telemetry)
+                token_calls.append(query_res.trace_call)
+
+                grounding = ports.tavily.retrieve_clinical_guidance(
+                    query=query_res.query,
+                    protocol_id=protocol_id,
+                    urgent_only=gate.red_flag_override,
                 )
-                assessment = ClinicalAssessment(
-                    safety_status="caution" if has_flags else "cleared",
-                    red_flag_override=False,
-                    triggered_flags=[],
-                    headline=headline,
-                    plain_language_summary=summary,
-                    translations={"en": summary},
-                    observations=[],
-                    environment_hazards=[],
-                    drills=[],
-                    citations=[],
-                    clinician_questions=[],
+                tavily_trace = TavilyTrace(
+                    domains=grounding.domains,
+                    search_hits=grounding.search_hits,
+                    extracted_pages=grounding.extracted_pages,
                 )
+
+                on_stage(
+                    {
+                        "stage": "nemotron_reasoning",
+                        "status": "RUNNING",
+                        "detail": "Reviewing keyframes + 3D telemetry via Nemotron-3.5-Super-VL",
+                        "nebius_job_id": result.job_id,
+                        "ts": utc_now_iso(),
+                    }
+                )
+                keyframe_data_urls: list[str] = []
+                for kf in telemetry.keyframes[:MAX_KEYFRAMES]:
+                    try:
+                        if ports.storage.object_exists(kf.s3_key):
+                            img_bytes = ports.storage.read_bytes(kf.s3_key)
+                            b64 = base64.b64encode(img_bytes).decode("ascii")
+                            keyframe_data_urls.append(f"data:image/jpeg;base64,{b64}")
+                    except Exception:
+                        continue
+
+                assessment_res = ports.token_factory.generate_multimodal_assessment(
+                    intake=detail.intake,
+                    telemetry=telemetry,
+                    keyframe_data_urls=keyframe_data_urls,
+                    grounding=grounding,
+                    gate=gate,
+                )
+                token_calls.extend(assessment_res.trace_calls)
+
+                trans_res = ports.token_factory.translate_summary(
+                    assessment_res.assessment.plain_language_summary,
+                    ("en", "es", "fr", "hi", "ar"),
+                )
+                token_calls.append(trans_res.trace_call)
+
+                assessment = enforce_post_ai_safety(
+                    assessment_res.assessment.model_copy(
+                        update={"translations": trans_res.translations}
+                    ),
+                    gate,
+                )
+                ai_elapsed_ms = int((time.monotonic() - ai_started) * 1000)
 
             updated_trace = detail.trace.model_copy(
                 update={
-                    "total_ms": result.provision_ms + result.run_ms,
+                    "total_ms": result.provision_ms + result.run_ms + ai_elapsed_ms,
                     "compute": ComputeTrace(
                         backend=result.backend,
                         job_id=result.job_id,
@@ -394,6 +470,8 @@ def create_app(
                         run_ms=result.run_ms,
                         est_cost_usd=result.est_cost_usd,
                     ),
+                    "token_factory": token_calls,
+                    "tavily": tavily_trace,
                 }
             )
             latest_meta = store.get_session_meta(session_id)

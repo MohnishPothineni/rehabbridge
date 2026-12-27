@@ -187,11 +187,13 @@ class NebiusS3StorageAdapter:
         )
 
     def read_json(self, raw_key: str) -> dict[str, Any]:
+        return json.loads(self.read_bytes(raw_key).decode("utf-8"))
+
+    def read_bytes(self, raw_key: str) -> bytes:
         if ".." in raw_key.split("/"):
             raise ValueError(f"Unsafe storage key '{raw_key}'.")
         resp = self.client.get_object(Bucket=self.bucket, Key=raw_key)
-        raw_bytes = resp["Body"].read()
-        return json.loads(raw_bytes.decode("utf-8"))
+        return resp["Body"].read()
 
     def object_exists(self, raw_key: str) -> bool:
         try:
@@ -328,8 +330,10 @@ class LocalDiskStorageAdapter:
         return target
 
     def read_json(self, raw_key: str) -> dict[str, Any]:
-        target = self.resolve_safe_path(raw_key)
-        return json.loads(target.read_text(encoding="utf-8"))
+        return json.loads(self.read_bytes(raw_key).decode("utf-8"))
+
+    def read_bytes(self, raw_key: str) -> bytes:
+        return self.resolve_safe_path(raw_key).read_bytes()
 
     def object_exists(self, raw_key: str) -> bool:
         try:

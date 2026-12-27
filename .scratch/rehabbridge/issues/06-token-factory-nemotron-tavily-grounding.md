@@ -4,10 +4,10 @@
 
 **Blocked by:** 05: 3D Pose & Kinematics Worker (knee_mini_squat) + Nebius Serverless GPU Job + SSE Progress
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Token Factory client calls `https://api.tokenfactory.nebius.com/v1/` directly with zero router proxies and logs real model name, token counts, and latency into `PipelineTrace`.
-- [ ] Tavily retrieval restricts domains strictly to approved public-health/clinical hosts and extracts verbatim text from up to 2 pages for inline citations.
-- [ ] Malformed or fenced VLM JSON triggers fence stripping, at most 1 repair retry, and a graceful fallback dossier preserving measured 3D metrics and Tavily citations without crashing.
-- [ ] Red-flag sessions skip exercise generation completely and return urgent clinician-referral guidance grounded in Tavily public-health extracts.
-- [ ] Multilingual toggle translates plain-language summaries cleanly into EN, ES, FR, HI, and AR via the fast model.
+- [x] Token Factory client calls `https://api.tokenfactory.nebius.com/v1/` directly with zero router proxies and logs real model name, token counts, and latency into `PipelineTrace`.
+- [x] Tavily retrieval restricts domains strictly to approved public-health/clinical hosts and extracts verbatim text from up to 2 pages for inline citations.
+- [x] Malformed or fenced VLM JSON triggers fence stripping, at most 1 repair retry, and a graceful fallback dossier preserving measured 3D metrics and Tavily citations without crashing.
+- [x] Red-flag sessions skip exercise generation completely and return urgent clinician-referral guidance grounded in Tavily public-health extracts.
+- [x] Multilingual toggle translates plain-language summaries cleanly into EN, ES, FR, HI, and AR via the fast model.

@@ -13,8 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from adapters import ExternalAdapters
 from compute import LocalComputeAdapter, NebiusServerlessComputeAdapter
 from main import create_app
-from schemas import ClinicalCitation, PoseTelemetry
+from schemas import PoseTelemetry
 from storage import LocalDiskStorageAdapter
+from tavily_client import LocalClinicalTavilyAdapter
+from token_factory import LocalTokenFactoryAdapter
 
 
 class _FakeTavily:
@@ -168,8 +170,8 @@ def test_analyze_persists_job_and_replays_sse_including_last_event_id(tmp_path: 
     adapters = ExternalAdapters(
         storage=storage,
         compute=compute,
-        token_factory=_FakeTokenFactory(),
-        tavily=_FakeTavily(),
+        token_factory=LocalTokenFactoryAdapter(),
+        tavily=LocalClinicalTavilyAdapter(),
         composio=_FakeComposio(),
     )
     app = create_app(db_path=tmp_path / "sessions.db", adapters=adapters)

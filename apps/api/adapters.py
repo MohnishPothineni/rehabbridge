@@ -1,11 +1,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Protocol
+from typing import Any, Callable, Protocol, Sequence
 
 from compute import ComputeJobResult, build_default_compute_adapter
-from schemas import ClinicalCitation, ProtocolId
+from safety_gate import SafetyGateResult
+from schemas import ClinicalCitation, PoseTelemetry, ProtocolId, RedFlagIntake
 from storage import build_default_storage_adapter
+from tavily_client import TavilyGroundingResult, build_default_tavily_adapter
+from token_factory import (
+    AssessmentResult,
+    QueryResult,
+    TranslationResult,
+    build_default_token_factory_adapter,
+)
 
 
 class StorageAdapter(Protocol):
@@ -13,6 +21,7 @@ class StorageAdapter(Protocol):
     def delete_session_prefix(self, session_id: str) -> int: ...
     def presign_download(self, raw_key: str) -> str: ...
     def read_json(self, raw_key: str) -> dict[str, Any]: ...
+    def read_bytes(self, raw_key: str) -> bytes: ...
     def object_exists(self, raw_key: str) -> bool: ...
 
 
@@ -26,75 +35,41 @@ class ComputeAdapter(Protocol):
 
 
 class TokenFactoryAdapter(Protocol):
-    def generate_assessment(self, payload: dict[str, Any]) -> dict[str, Any]: ...
+    def generate_clinical_query(
+        self,
+        intake: RedFlagIntake,
+        telemetry: PoseTelemetry,
+    ) -> QueryResult: ...
+
+    def generate_multimodal_assessment(
+        self,
+        intake: RedFlagIntake,
+        telemetry: PoseTelemetry,
+        keyframe_data_urls: Sequence[str],
+        grounding: TavilyGroundingResult,
+        gate: SafetyGateResult,
+    ) -> AssessmentResult: ...
+
+    def translate_summary(
+        self,
+        summary_en: str,
+        target_languages: Sequence[str] = ("en", "es", "fr", "hi", "ar"),
+    ) -> TranslationResult: ...
 
 
 class TavilyAdapter(Protocol):
+    def retrieve_clinical_guidance(
+        self,
+        query: str,
+        protocol_id: ProtocolId,
+        urgent_only: bool = False,
+    ) -> TavilyGroundingResult: ...
+
     def fetch_urgent_triage(self, protocol_id: ProtocolId) -> list[ClinicalCitation]: ...
 
 
 class ComposioAdapter(Protocol):
     def execute_action(self, tool_slug: str, arguments: dict[str, Any], user_id: str) -> dict[str, Any]: ...
-
-
-class DefaultStorageAdapter:
-    def presign_upload(self, session_id: str, content_type: str, size_bytes: int) -> dict[str, Any]:
-        raise NotImplementedError("Live Nebius Object Storage upload is configured in Ticket 04.")
-
-    def delete_session_prefix(self, session_id: str) -> int:
-        return 0
-
-
-class DefaultComputeAdapter:
-    def run_analysis(
-        self,
-        session_id: str,
-        protocol_id: ProtocolId,
-        on_stage: Callable[[dict[str, Any]], None] | None = None,
-    ) -> ComputeJobResult:
-        raise NotImplementedError("Compute backend is configured in compute.py.")
-
-
-class DefaultTokenFactoryAdapter:
-    def generate_assessment(self, payload: dict[str, Any]) -> dict[str, Any]:
-        raise NotImplementedError("Direct Nebius Token Factory inference is configured in Ticket 06.")
-
-
-class DefaultTavilyAdapter:
-    def fetch_urgent_triage(self, protocol_id: ProtocolId) -> list[ClinicalCitation]:
-        if protocol_id == "shoulder_abduction":
-            return [
-                ClinicalCitation(
-                    id="MEDLINE_SH",
-                    title="Shoulder injuries and disorders (MedlinePlus)",
-                    domain="medlineplus.gov",
-                    url="https://medlineplus.gov/shoulderinjuriesanddisorders.html",
-                    extracted_snippet="Seek prompt evaluation after sudden trauma, loss of arm strength, numbness, or severe pain.",
-                ),
-                ClinicalCitation(
-                    id="NHS_SH",
-                    title="When to get urgent help for shoulder pain",
-                    domain="nhs.uk",
-                    url="https://www.nhs.uk/conditions/shoulder-pain/",
-                    extracted_snippet="Get urgent advice if pain is sudden or severe, the shoulder looks deformed, or you cannot move your arm.",
-                ),
-            ]
-        return [
-            ClinicalCitation(
-                id="MEDLINE_1",
-                title="Joint injuries and urgent red flags (MedlinePlus)",
-                domain="medlineplus.gov",
-                url="https://medlineplus.gov/kneeinjuriesanddisorders.html",
-                extracted_snippet="Seek prompt evaluation for acute swelling, inability to bear weight, instability, or a popping sensation at injury.",
-            ),
-            ClinicalCitation(
-                id="NHS_URGENT",
-                title="When to get urgent help for joint or leg pain",
-                domain="nhs.uk",
-                url="https://www.nhs.uk/conditions/knee-pain/",
-                extracted_snippet="Get urgent advice if you heard a pop, have calf swelling or warmth, cannot put weight on the leg, or experience numbness.",
-            ),
-        ]
 
 
 class DefaultComposioAdapter:
@@ -116,7 +91,7 @@ class ExternalAdapters:
         return cls(
             storage=storage,
             compute=build_default_compute_adapter(storage),
-            token_factory=DefaultTokenFactoryAdapter(),
-            tavily=DefaultTavilyAdapter(),
+            token_factory=build_default_token_factory_adapter(),
+            tavily=build_default_tavily_adapter(),
             composio=DefaultComposioAdapter(),
         )
