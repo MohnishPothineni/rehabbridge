@@ -191,3 +191,27 @@ export interface SessionDetail {
   assessment: ClinicalAssessment;
   trace: PipelineTrace;
 }
+
+export interface UploadUrlRequest {
+  content_type: string;
+  size_bytes: number;
+  filename?: string;
+}
+
+export interface UploadUrlResponse {
+  session_id: string;
+  bucket: string;
+  raw_key: string;
+  upload_url: string;
+  method: "PUT";
+  required_headers: Record<string, string>;
+  presign_expires_in_sec: number;
+  object_ttl_hours: number;
+  object_expires_at: string;
+}
+
+export interface DeleteSessionResponse {
+  session_id: string;
+  deleted: boolean;
+  deleted_objects: number;
+}

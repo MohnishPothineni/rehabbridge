@@ -4,9 +4,9 @@
 
 **Blocked by:** 02: Deterministic Red-Flag Safety Gate & Intake Screening Flow
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Upload-URL endpoint rejects files over 30 MB or unsupported MIME types and returns a valid short-lived presigned `PUT` URL scoped to the session prefix.
-- [ ] Repeatable bucket setup script/documentation configures both 24-hour TTL lifecycle expiration on session prefixes and browser CORS (`PUT`, `GET`, `HEAD`) for localhost and production Vercel origins.
-- [ ] Clicking Delete My Video & Data Now removes all objects under the session prefix and deletes the session database row, returning 404 on subsequent reads.
-- [ ] Seam tests verify upload validation, protected reference-case prefix isolation, and complete deletion behavior against a fake storage adapter.
+- [x] Upload-URL endpoint rejects files over 30 MB or unsupported MIME types and returns a valid short-lived presigned `PUT` URL scoped to the session prefix.
+- [x] Repeatable bucket setup script/documentation configures both 24-hour TTL lifecycle expiration on session prefixes and browser CORS (`PUT`, `GET`, `HEAD`) for localhost and production Vercel origins.
+- [x] Clicking Delete My Video & Data Now removes all objects under the session prefix and deletes the session database row, returning 404 on subsequent reads.
+- [x] Seam tests verify upload validation, protected reference-case prefix isolation, and complete deletion behavior against a fake storage adapter.

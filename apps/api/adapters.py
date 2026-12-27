@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from schemas import ClinicalCitation, ProtocolId
+from storage import build_default_storage_adapter
 
 
 class StorageAdapter(Protocol):
@@ -98,7 +99,7 @@ class ExternalAdapters:
     @classmethod
     def default(cls) -> ExternalAdapters:
         return cls(
-            storage=DefaultStorageAdapter(),
+            storage=build_default_storage_adapter(),
             compute=DefaultComputeAdapter(),
             token_factory=DefaultTokenFactoryAdapter(),
             tavily=DefaultTavilyAdapter(),

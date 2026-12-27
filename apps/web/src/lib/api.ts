@@ -1,5 +1,12 @@
 import { FALLBACK_CASES, FALLBACK_CASE_SUMMARIES } from "./fallback-cases";
-import type { RedFlagIntake, ReferenceCaseSummary, SessionDetail } from "./types";
+import type {
+  DeleteSessionResponse,
+  RedFlagIntake,
+  ReferenceCaseSummary,
+  SessionDetail,
+  UploadUrlRequest,
+  UploadUrlResponse,
+} from "./types";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
@@ -55,4 +62,64 @@ export async function fetchSessionDetail(id: string): Promise<{
       source: "bundled_fallback",
     };
   }
+}
+
+export async function requestUploadUrl(
+  sessionId: string,
+  req: UploadUrlRequest,
+): Promise<UploadUrlResponse> {
+  const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/upload-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    let message = `Upload authorization failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as UploadUrlResponse;
+}
+
+export async function uploadClipToPresignedUrl(
+  upload: UploadUrlResponse,
+  file: File,
+): Promise<void> {
+  const res = await fetch(upload.upload_url, {
+    method: upload.method,
+    headers: upload.required_headers,
+    body: file,
+  });
+  if (!res.ok) {
+    let message = `Video upload failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Ignore non-JSON error responses from S3.
+    }
+    throw new Error(message);
+  }
+}
+
+export async function deleteSession(sessionId: string): Promise<DeleteSessionResponse> {
+  const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    let message = `Delete failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as DeleteSessionResponse;
 }

@@ -14,14 +14,33 @@ import {
   Play,
   ShieldAlert,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { useAccessibility } from "./AccessibilityProvider";
 import { AngleTraceChart } from "./AngleTraceChart";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
+import { deleteSession, requestUploadUrl, uploadClipToPresignedUrl } from "@/lib/api";
 import { getAdjacentEventTime, interpolatePoseFrame } from "@/lib/pose-interpolation";
-import type { SessionDetail } from "@/lib/types";
+import type { DeleteSessionResponse, PipelineTrace, SessionDetail } from "@/lib/types";
+
+const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
+
+function resolveVideoMime(file: File): string | null {
+  const raw = file.type.split(";", 1)[0].trim().toLowerCase();
+  if (raw === "video/mp4" || raw === "video/quicktime") return raw;
+  if (raw === "") {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".mp4")) return "video/mp4";
+    if (lower.endsWith(".mov")) return "video/quicktime";
+  }
+  return null;
+}
+
+function formatMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(bytes < 1024 * 1024 ? 2 : 1)} MB`;
+}
 
 interface SessionStudioProps {
   session: SessionDetail;
@@ -33,8 +52,110 @@ type DossierTab = "summary" | "evidence" | "care";
 export function SessionStudio({ session, dataSource }: SessionStudioProps) {
   const { language } = useAccessibility();
   const [traceOpen, setTraceOpen] = useState(false);
+  const [traceState, setTraceState] = useState<PipelineTrace>(session.trace);
   const [tab, setTab] = useState<DossierTab>("summary");
   const [careMode, setCareMode] = useState<"demo_workspace" | "user_oauth">("demo_workspace");
+
+  // Direct presigned upload state
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedMime, setSelectedMime] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadedClip, setUploadedClip] = useState<{
+    name: string;
+    sizeBytes: number;
+    rawKey: string;
+    expiresAt: string;
+    bucket: string;
+  } | null>(null);
+
+  // One-click privacy purge state
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletedResult, setDeletedResult] = useState<DeleteSessionResponse | null>(null);
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadError(null);
+    setUploadedClip(null);
+    const file = e.target.files?.[0] ?? null;
+    if (!file) {
+      setSelectedFile(null);
+      setSelectedMime(null);
+      return;
+    }
+    const mime = resolveVideoMime(file);
+    if (!mime) {
+      setSelectedFile(null);
+      setSelectedMime(null);
+      setUploadError(
+        `Unsupported file "${file.name}". Only MP4 or MOV video clips are accepted.`,
+      );
+      return;
+    }
+    if (file.size <= 0) {
+      setSelectedFile(null);
+      setSelectedMime(null);
+      setUploadError("Selected file is empty (0 bytes). Choose a valid MP4 or MOV clip.");
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setSelectedFile(null);
+      setSelectedMime(null);
+      setUploadError(
+        `File is ${formatMb(file.size)}, which exceeds the 30 MB limit. Trim or compress your clip.`,
+      );
+      return;
+    }
+    setSelectedFile(file);
+    setSelectedMime(mime);
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile || !selectedMime) return;
+    setUploadError(null);
+    setUploading(true);
+    try {
+      const presigned = await requestUploadUrl(session.id, {
+        content_type: selectedMime,
+        size_bytes: selectedFile.size,
+        filename: selectedFile.name,
+      });
+      await uploadClipToPresignedUrl(presigned, selectedFile);
+      setTraceState((prev) => ({
+        ...prev,
+        storage: {
+          bucket: presigned.bucket,
+          raw_key: presigned.raw_key,
+          expires_at: presigned.object_expires_at,
+        },
+      }));
+      setUploadedClip({
+        name: selectedFile.name,
+        sizeBytes: selectedFile.size,
+        rawKey: presigned.raw_key,
+        expiresAt: presigned.object_expires_at,
+        bucket: presigned.bucket,
+      });
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (session.is_reference_case || deleting) return;
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      const res = await deleteSession(session.id);
+      setDeletedResult(res);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Unable to delete session data.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const frames = session.telemetry.frames;
   const duration = session.telemetry.duration_sec;
@@ -166,6 +287,47 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
   const localizedSummary =
     session.assessment.translations[language] || session.assessment.plain_language_summary;
 
+  if (deletedResult) {
+    const objectWord = deletedResult.deleted_objects === 1 ? "object" : "objects";
+    return (
+      <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">
+        <BoardHeader activeStation={1} />
+        <main className="mx-auto max-w-[1400px] px-4 pb-16 pt-10 sm:px-6 lg:px-8">
+          <div
+            data-testid="session-deleted-panel"
+            role="status"
+            className="max-w-[640px] rounded-[4px] border-[1.5px] bg-[var(--plate-bg)] p-8"
+            style={{ borderColor: "var(--rule-strong)" }}
+          >
+            <p className="font-mono-tabular inline-block rounded-[2px] border border-[var(--status-safe)] bg-[var(--status-safe-tint)] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[var(--status-safe)]">
+              PURGE COMPLETE
+            </p>
+            <h1 className="font-display mt-4 text-[1.75rem] font-bold leading-tight text-[var(--ink-primary)]">
+              Your video and session data were deleted
+            </h1>
+            <p className="mt-2.5 text-[0.95rem] leading-relaxed text-[var(--ink-muted)]">
+              Removed{" "}
+              <span className="font-mono-tabular font-semibold text-[var(--ink-primary)]">
+                {deletedResult.deleted_objects} stored {objectWord}
+              </span>{" "}
+              and permanently deleted session{" "}
+              <span className="font-mono-tabular text-[var(--ink-primary)]">
+                {deletedResult.session_id}
+              </span>
+              . Reloading this URL will return HTTP 404.
+            </p>
+            <Link
+              href="/"
+              className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
+            >
+              Return to triage board
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">
       <BoardHeader
@@ -263,24 +425,97 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                   Safety check cleared — ready for your movement clip
                 </h2>
                 <p className="mt-2.5 max-w-[56ch] text-[0.95rem] leading-relaxed text-[var(--ink-muted)]">
-                  Direct browser upload to Nebius Object Storage (24-hour auto-delete, up to
-                  30&nbsp;MB MP4/MOV) is coming soon. Your cleared intake session is saved with an
-                  anonymous ID.
+                  Upload a 15–30 second MP4 or MOV clip (up to 30&nbsp;MB). Files go directly via
+                  short-lived signed <code className="font-mono-tabular">PUT</code> URL with
+                  24-hour auto-delete expiry.
                 </p>
-                <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <Link
-                    href="/session/case-a-knee-valgus"
-                    className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
-                  >
-                    Inspect Case A sample
-                  </Link>
-                  <Link
-                    href="/"
-                    className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
-                    style={{ borderColor: "var(--rule-strong)" }}
-                  >
-                    Back to home
-                  </Link>
+
+                <div className="mt-6 space-y-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      id="video-upload-input"
+                      type="file"
+                      accept="video/mp4,video/quicktime,.mp4,.mov"
+                      onChange={handleFileChange}
+                      className="sr-only"
+                    />
+                    <label
+                      htmlFor="video-upload-input"
+                      className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-[3px] border-[1.5px] bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+                      style={{ borderColor: "var(--rule-strong)" }}
+                    >
+                      <Upload className="h-4 w-4 text-[var(--status-active)]" strokeWidth={2} />
+                      <span>Choose MP4 or MOV clip</span>
+                    </label>
+                    {selectedFile && (
+                      <span className="font-mono-tabular text-[0.82rem] text-[var(--ink-muted)]">
+                        {selectedFile.name} · {formatMb(selectedFile.size)}
+                      </span>
+                    )}
+                  </div>
+
+                  {uploadError && (
+                    <div
+                      role="alert"
+                      className="rounded-[3px] border-[1.5px] p-3.5 text-[0.88rem] font-bold"
+                      style={{
+                        borderColor: "var(--status-stop)",
+                        backgroundColor: "var(--status-stop-tint)",
+                        color: "var(--status-stop-ink)",
+                      }}
+                    >
+                      {uploadError}
+                    </div>
+                  )}
+
+                  {uploadedClip && (
+                    <div
+                      data-testid="upload-confirmed"
+                      role="status"
+                      className="rounded-[3px] border-[1.5px] p-4 text-[0.88rem]"
+                      style={{
+                        borderColor: "var(--status-safe)",
+                        backgroundColor: "var(--status-safe-tint)",
+                        color: "var(--status-safe)",
+                      }}
+                    >
+                      <p className="font-bold">
+                        Clip uploaded — 3D pose processing queued
+                      </p>
+                      <dl className="font-mono-tabular mt-2 space-y-1 text-[0.78rem] text-[var(--ink-primary)]">
+                        <div className="flex flex-wrap justify-between gap-2">
+                          <dt className="text-[var(--ink-muted)]">file</dt>
+                          <dd>{uploadedClip.name} · {formatMb(uploadedClip.sizeBytes)}</dd>
+                        </div>
+                        <div className="flex flex-wrap justify-between gap-2">
+                          <dt className="text-[var(--ink-muted)]">raw_key</dt>
+                          <dd className="break-all">{uploadedClip.rawKey}</dd>
+                        </div>
+                        <div className="flex flex-wrap justify-between gap-2">
+                          <dt className="text-[var(--ink-muted)]">auto_delete</dt>
+                          <dd>{uploadedClip.expiresAt}</dd>
+                        </div>
+                      </dl>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      disabled={!selectedFile || uploading}
+                      onClick={handleUpload}
+                      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {uploading ? "Uploading clip..." : "Upload movement clip"}
+                    </button>
+                    <Link
+                      href="/session/case-a-knee-valgus"
+                      className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
+                      style={{ borderColor: "var(--rule-strong)" }}
+                    >
+                      Inspect Case A sample
+                    </Link>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -440,8 +675,9 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
               </span>
               <button
                 type="button"
-                disabled={session.is_reference_case}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[3px] border px-3 text-[0.82rem] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                onClick={handleDelete}
+                disabled={session.is_reference_case || deleting}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150 hover:bg-[var(--status-stop-tint)] disabled:cursor-not-allowed disabled:opacity-50"
                 style={{
                   borderColor: "var(--status-stop)",
                   color: "var(--status-stop-ink)",
@@ -449,9 +685,22 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                Delete My Video & Data Now
+                {deleting ? "Deleting..." : "Delete My Video & Data Now"}
               </button>
             </div>
+            {deleteError && (
+              <div
+                role="alert"
+                className="rounded-[3px] border-[1.5px] p-3 text-[0.86rem] font-bold"
+                style={{
+                  borderColor: "var(--status-stop)",
+                  backgroundColor: "var(--status-stop-tint)",
+                  color: "var(--status-stop-ink)",
+                }}
+              >
+                {deleteError}
+              </div>
+            )}
           </section>
 
           {/* RIGHT DOSSIER (40%): Clinical assessment sheet or stop card */}
@@ -809,7 +1058,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
       <PipelineTraceDrawer
         open={traceOpen}
         onClose={closeTrace}
-        trace={session.trace}
+        trace={traceState}
         dataSource={dataSource}
       />
     </div>

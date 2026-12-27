@@ -207,3 +207,27 @@ class SessionDetail(BaseModel):
     telemetry: PoseTelemetry
     assessment: ClinicalAssessment
     trace: PipelineTrace
+
+
+class UploadUrlRequest(BaseModel):
+    content_type: str
+    size_bytes: int
+    filename: Optional[str] = None
+
+
+class UploadUrlResponse(BaseModel):
+    session_id: str
+    bucket: str
+    raw_key: str
+    upload_url: str
+    method: Literal["PUT"] = "PUT"
+    required_headers: dict[str, str]
+    presign_expires_in_sec: int
+    object_ttl_hours: int = 24
+    object_expires_at: str
+
+
+class DeleteSessionResponse(BaseModel):
+    session_id: str
+    deleted: bool
+    deleted_objects: int

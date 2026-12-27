@@ -4,7 +4,7 @@ import os
 import secrets
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from adapters import ExternalAdapters
@@ -15,7 +15,28 @@ from safety_gate import (
     enforce_post_ai_safety,
     evaluate_red_flags,
 )
-from schemas import RedFlagIntake, ReferenceCaseSummary, SessionDetail
+from schemas import (
+    DeleteSessionResponse,
+    RedFlagIntake,
+    ReferenceCaseSummary,
+    SessionDetail,
+    StorageTrace,
+    UploadUrlRequest,
+    UploadUrlResponse,
+)
+from storage import (
+    InvalidUploadSizeError,
+    LocalDiskStorageAdapter,
+    OBJECT_TTL_HOURS,
+    PRESIGN_TTL_SEC,
+    PayloadTooLargeError,
+    UnsupportedMediaTypeError,
+    UploadVerificationError,
+    _ttl_expiry_iso,
+    normalize_video_content_type,
+    session_input_key,
+    validate_upload_size,
+)
 
 
 def create_app(
@@ -42,7 +63,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=default_origins + extra_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
@@ -117,6 +138,154 @@ def create_app(
         if persisted is not None:
             return persisted
         raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+
+    @api.post("/api/sessions/{session_id}/upload-url", response_model=UploadUrlResponse)
+    def create_upload_url(
+        session_id: str, req: UploadUrlRequest, request: Request
+    ) -> UploadUrlResponse:
+        if session_id in REFERENCE_CASES:
+            raise HTTPException(
+                status_code=403,
+                detail="Protected reference cases are read-only.",
+            )
+        session = store.get_session(session_id)
+        if session is None:
+            raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+        if session.assessment.red_flag_override:
+            raise HTTPException(
+                status_code=409,
+                detail="Upload blocked: this session was halted by the deterministic red-flag safety gate.",
+            )
+        if not session.intake.consent_24h_delete:
+            raise HTTPException(
+                status_code=422,
+                detail="Explicit 24-hour auto-delete consent is required before uploading.",
+            )
+
+        try:
+            validate_upload_size(req.size_bytes)
+            normalized_mime, ext = normalize_video_content_type(req.content_type)
+        except InvalidUploadSizeError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except PayloadTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except UnsupportedMediaTypeError as exc:
+            raise HTTPException(status_code=415, detail=str(exc)) from exc
+
+        result = ports.storage.presign_upload(
+            session_id=session_id,
+            content_type=normalized_mime,
+            size_bytes=req.size_bytes,
+        )
+        raw_url = str(result.get("upload_url") or result.get("url") or "")
+        if raw_url.startswith("/"):
+            raw_url = f"{str(request.base_url).rstrip('/')}{raw_url}"
+
+        bucket = str(result.get("bucket") or "rehabbridge-media")
+        raw_key = str(result.get("raw_key") or session_input_key(session_id, ext))
+        object_expires_at = str(result.get("object_expires_at") or _ttl_expiry_iso(OBJECT_TTL_HOURS))
+        required_headers = dict(result.get("required_headers") or {"Content-Type": normalized_mime})
+        presign_ttl = int(result.get("presign_expires_in_sec") or PRESIGN_TTL_SEC)
+        ttl_hours = int(result.get("object_ttl_hours") or OBJECT_TTL_HOURS)
+
+        response = UploadUrlResponse(
+            session_id=session_id,
+            bucket=bucket,
+            raw_key=raw_key,
+            upload_url=raw_url,
+            method="PUT",
+            required_headers=required_headers,
+            presign_expires_in_sec=presign_ttl,
+            object_ttl_hours=ttl_hours,
+            object_expires_at=object_expires_at,
+        )
+
+        updated_trace = session.trace.model_copy(
+            update={
+                "storage": StorageTrace(
+                    bucket=bucket,
+                    raw_key=raw_key,
+                    expires_at=object_expires_at,
+                )
+            }
+        )
+        updated_detail = session.model_copy(update={"trace": updated_trace})
+        events = store.get_stage_events(session_id)
+        events.append(
+            {
+                "stage": "upload_url_issued",
+                "status": "ok",
+                "ts": utc_now_iso(),
+                "raw_key": raw_key,
+                "size_bytes": req.size_bytes,
+            }
+        )
+        store.save_session(
+            detail=updated_detail,
+            status="upload_url_issued",
+            stage_events=events,
+        )
+        return response
+
+    @api.put("/api/local-storage/{session_id}/{filename}")
+    async def put_local_storage(
+        session_id: str,
+        filename: str,
+        expires: int,
+        token: str,
+        size: int,
+        mime: str,
+        request: Request,
+    ) -> dict[str, object]:
+        if not isinstance(ports.storage, LocalDiskStorageAdapter):
+            raise HTTPException(status_code=404, detail="Local disk upload endpoint is inactive.")
+
+        body = await request.body()
+        content_type = request.headers.get("content-type", "")
+        try:
+            ports.storage.verify_and_store(
+                session_id=session_id,
+                filename=filename,
+                content_type=content_type,
+                body=body,
+                expires=expires,
+                token=token,
+                expected_size=size,
+                expected_mime=mime,
+            )
+        except UploadVerificationError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except UnsupportedMediaTypeError as exc:
+            raise HTTPException(status_code=415, detail=str(exc)) from exc
+        except PayloadTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except (InvalidUploadSizeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return {
+            "stored": True,
+            "raw_key": f"sessions/{session_id}/{filename}",
+            "size_bytes": len(body),
+        }
+
+    @api.delete("/api/sessions/{session_id}", response_model=DeleteSessionResponse)
+    def delete_session(session_id: str) -> DeleteSessionResponse:
+        if session_id in REFERENCE_CASES:
+            raise HTTPException(
+                status_code=403,
+                detail="Protected reference cases are read-only and cannot be deleted.",
+            )
+        existing = store.get_session(session_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+
+        deleted_objects = ports.storage.delete_session_prefix(session_id)
+        store.delete_session(session_id)
+        return DeleteSessionResponse(
+            session_id=session_id,
+            deleted=True,
+            deleted_objects=deleted_objects,
+        )
 
     return api
 

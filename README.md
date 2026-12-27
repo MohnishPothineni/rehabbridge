@@ -44,6 +44,27 @@ npm run dev
 
 Open `http://localhost:3000`. Set `NEXT_PUBLIC_API_URL` if the API runs on a different origin (defaults to `http://localhost:8000`).
 
+### 3. Nebius Object Storage Setup (24h TTL & CORS)
+
+Without Nebius credentials set, `apps/api` automatically falls back to `LocalDiskStorageAdapter` under `apps/api/.local_storage/` (gitignored) so local dev and E2E tests work at zero cloud cost.
+
+For live Nebius Object Storage (`https://storage.<region>.nebius.cloud` with `NAKI...` static keys), copy [`.env.example`](.env.example) and run:
+
+```bash
+cd apps/api
+# Preview lifecycle (24h TTL on sessions/, leaving cases/ intact) and CORS (PUT/GET/HEAD)
+.venv/Scripts/python.exe scripts/configure_nebius_bucket.py --dry-run \
+  --bucket rehabbridge-media \
+  --region eu-north1 \
+  --origin https://your-app.vercel.app
+
+# Apply to your live Nebius bucket (requires NEBIUS_S3_ACCESS_KEY & NEBIUS_S3_SECRET_KEY)
+.venv/Scripts/python.exe scripts/configure_nebius_bucket.py \
+  --bucket rehabbridge-media \
+  --region eu-north1 \
+  --origin https://your-app.vercel.app
+```
+
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).
