@@ -2,17 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertOctagon,
   ArrowRight,
   ArrowUpRight,
-  CheckCircle2,
   Clock,
   ShieldCheck,
 } from "lucide-react";
+import { useAccessibility } from "./AccessibilityProvider";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
-import type { ReferenceCaseSummary, SessionDetail } from "@/lib/types";
+import { createSession } from "@/lib/api";
+import type { ProtocolId, ReferenceCaseSummary, SessionDetail } from "@/lib/types";
 
 interface HomeBoardProps {
   cases: ReferenceCaseSummary[];
@@ -68,6 +70,9 @@ const PROTOCOLS = [
 ];
 
 export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
+  const router = useRouter();
+  const { language } = useAccessibility();
+
   // Default preview cursor right at peak squat rep (10.6s) showing Δ 18.6°
   const frames = heroCase.telemetry.frames;
   const peakIndex = Math.max(
@@ -77,7 +82,8 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   const [frameIdx, setFrameIdx] = useState(peakIndex);
   const currentFrame = frames[frameIdx] ?? frames[0] ?? null;
 
-  // Deterministic client-side preview of the 15-second red-flag check
+  // Deterministic 15-second red-flag screening intake backed by POST /api/sessions
+  const [protocolId, setProtocolId] = useState<ProtocolId>("knee_mini_squat");
   const [acutePop, setAcutePop] = useState(false);
   const [nerveSymptoms, setNerveSymptoms] = useState(false);
   const [calfSwelling, setCalfSwelling] = useState(false);
@@ -85,7 +91,8 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   const [painScore, setPainScore] = useState(3);
   const [consent, setConsent] = useState(false);
   const [intakeNote, setIntakeNote] = useState("");
-  const [checkSubmitted, setCheckSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const triggeredFlags: string[] = [];
   if (acutePop) triggeredFlags.push("Sudden pop or acute trauma");
@@ -94,6 +101,34 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   if (postOp) triggeredFlags.push("Recent unapproved post-op surgery");
   if (painScore >= 7) triggeredFlags.push(`Pain rated ${painScore}/10 (>= 7 threshold)`);
   const isStopped = triggeredFlags.length > 0;
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSubmitError(null);
+    setSubmitting(true);
+    try {
+      const created = await createSession({
+        protocol_id: protocolId,
+        language,
+        age_band: "50-64",
+        pain_score: painScore,
+        acute_trauma_or_pop: acutePop,
+        radiating_nerve_symptoms: nerveSymptoms,
+        calf_swelling_or_warmth: calfSwelling,
+        unapproved_post_op: postOp,
+        patient_note: intakeNote.trim(),
+        consent_24h_delete: consent,
+      });
+      router.push(`/session/${created.id}`);
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : "Unable to reach the screening API. Confirm the FastAPI server is running on port 8000.",
+      );
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">
@@ -291,164 +326,200 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
               urgent symptom appears—never delegated solely to a language model.
             </p>
 
-            <div className="mt-6 space-y-2.5">
-              {[
-                {
-                  id: "flag-pop",
-                  checked: acutePop,
-                  onChange: setAcutePop,
-                  label: "Sudden pop, snap, or acute trauma before pain started",
-                },
-                {
-                  id: "flag-nerve",
-                  checked: nerveSymptoms,
-                  onChange: setNerveSymptoms,
-                  label: "Radiating nerve pain, numbness, tingling, or foot drop",
-                },
-                {
-                  id: "flag-calf",
-                  checked: calfSwelling,
-                  onChange: setCalfSwelling,
-                  label: "Sudden calf swelling, redness, or warmth on one side",
-                },
-                {
-                  id: "flag-postop",
-                  checked: postOp,
-                  onChange: setPostOp,
-                  label: "Recent surgery without clinician clearance to exercise",
-                },
-              ].map((item) => (
-                <label
-                  key={item.id}
-                  className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[3px] border bg-[var(--plate-bg)] px-3.5 py-2.5 text-[0.92rem] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
-                  style={{ borderColor: item.checked ? "var(--status-stop)" : "var(--rule-hairline)" }}
-                >
-                  <input
-                    id={item.id}
-                    type="checkbox"
-                    checked={item.checked}
-                    onChange={(e) => {
-                      item.onChange(e.target.checked);
-                      setCheckSubmitted(false);
-                    }}
-                    className="h-5 w-5 accent-[#C91D1D]"
-                  />
-                  <span>{item.label}</span>
+            <form onSubmit={handleSubmit} className="mt-6">
+              <div className="mb-5">
+                <label htmlFor="protocol-select" className="block text-[0.88rem] font-bold">
+                  Movement protocol
                 </label>
-              ))}
-            </div>
-
-            <div className="mt-5">
-              <div className="flex items-center justify-between text-[0.92rem]">
-                <label htmlFor="pain-slider" className="font-bold text-[var(--ink-primary)]">
-                  Pain level today
-                </label>
-                <span
-                  className="font-mono-tabular font-semibold"
-                  style={{ color: painScore >= 7 ? "var(--status-stop-ink)" : "var(--ink-primary)" }}
+                <select
+                  id="protocol-select"
+                  value={protocolId}
+                  onChange={(e) => setProtocolId(e.target.value as ProtocolId)}
+                  className="mt-1.5 min-h-[48px] w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)]"
+                  style={{ borderColor: "var(--rule-hairline)" }}
                 >
-                  {painScore} / 10
-                </span>
+                  {PROTOCOLS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.code} — {p.name}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <input
-                id="pain-slider"
-                type="range"
-                min={0}
-                max={10}
-                value={painScore}
-                onChange={(e) => {
-                  setPainScore(Number(e.target.value));
-                  setCheckSubmitted(false);
-                }}
-                className={`board-range mt-1 ${painScore >= 7 ? "pain-high" : ""}`}
-              />
-              <div className="flex justify-between text-[0.75rem] text-[var(--ink-muted)]">
-                <span>0 · None</span>
-                <span>7+ · Triggers referral stop</span>
-                <span>10 · Severe</span>
+
+              <div className="space-y-2.5">
+                {[
+                  {
+                    id: "flag-pop",
+                    checked: acutePop,
+                    onChange: setAcutePop,
+                    label: "Sudden pop, snap, or acute trauma before pain started",
+                  },
+                  {
+                    id: "flag-nerve",
+                    checked: nerveSymptoms,
+                    onChange: setNerveSymptoms,
+                    label: "Radiating nerve pain, numbness, tingling, or foot drop",
+                  },
+                  {
+                    id: "flag-calf",
+                    checked: calfSwelling,
+                    onChange: setCalfSwelling,
+                    label: "Sudden calf swelling, redness, or warmth on one side",
+                  },
+                  {
+                    id: "flag-postop",
+                    checked: postOp,
+                    onChange: setPostOp,
+                    label: "Recent surgery without clinician clearance to exercise",
+                  },
+                ].map((item) => (
+                  <label
+                    key={item.id}
+                    className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[3px] border bg-[var(--plate-bg)] px-3.5 py-2.5 text-[0.92rem] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+                    style={{ borderColor: item.checked ? "var(--status-stop)" : "var(--rule-hairline)" }}
+                  >
+                    <input
+                      id={item.id}
+                      type="checkbox"
+                      checked={item.checked}
+                      onChange={(e) => {
+                        item.onChange(e.target.checked);
+                        setSubmitError(null);
+                      }}
+                      className="h-5 w-5 accent-[#C91D1D]"
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                ))}
               </div>
-            </div>
 
-            <div className="mt-5">
-              <label htmlFor="patient-note" className="block text-[0.88rem] font-bold">
-                Optional movement note
-              </label>
-              <textarea
-                id="patient-note"
-                rows={2}
-                value={intakeNote}
-                onChange={(e) => setIntakeNote(e.target.value)}
-                placeholder="Example: Right knee feels stiff walking downstairs."
-                className="mt-1.5 w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
-                style={{ borderColor: "var(--rule-hairline)" }}
-              />
-            </div>
-
-            <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 text-[0.88rem] text-[var(--ink-muted)]">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-                className="mt-0.5 h-5 w-5 accent-[#1E5099]"
-              />
-              <span>
-                I consent to video processing for movement screening. Uploaded clips auto-delete
-                after 24 hours and can be purged anytime.
-              </span>
-            </label>
-
-            {isStopped && (
-              <div
-                role="alert"
-                className="mt-5 rounded-[3px] border-[1.5px] p-4"
-                style={{
-                  borderColor: "var(--status-stop)",
-                  backgroundColor: "var(--status-stop-tint)",
-                  color: "var(--status-stop-ink)",
-                }}
-              >
-                <div className="flex items-start gap-2.5">
-                  <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
-                  <div>
-                    <p className="font-display text-[1.02rem] font-bold">
-                      Pause exercise and consult a licensed clinician.
-                    </p>
-                    <p className="mt-1 text-[0.88rem]">
-                      Triggered: {triggeredFlags.join(" · ")}. Movement upload is blocked and
-                      exercise drills are withheld.
-                    </p>
-                    <Link
-                      href="/session/case-c-red-flag-stop"
-                      className="mt-2 inline-flex min-h-[40px] items-center gap-1 font-bold text-[var(--status-stop-ink)] underline"
-                    >
-                      <span>View red-flag referral dossier (Case C)</span>
-                      <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
-                    </Link>
-                  </div>
+              <div className="mt-5">
+                <div className="flex items-center justify-between text-[0.92rem]">
+                  <label htmlFor="pain-slider" className="font-bold text-[var(--ink-primary)]">
+                    Pain level today
+                  </label>
+                  <span
+                    className="font-mono-tabular font-semibold"
+                    style={{ color: painScore >= 7 ? "var(--status-stop-ink)" : "var(--ink-primary)" }}
+                  >
+                    {painScore} / 10
+                  </span>
+                </div>
+                <input
+                  id="pain-slider"
+                  type="range"
+                  min={0}
+                  max={10}
+                  value={painScore}
+                  onChange={(e) => {
+                    setPainScore(Number(e.target.value));
+                    setSubmitError(null);
+                  }}
+                  className={`board-range mt-1 ${painScore >= 7 ? "pain-high" : ""}`}
+                />
+                <div className="flex justify-between text-[0.75rem] text-[var(--ink-muted)]">
+                  <span>0 · None</span>
+                  <span>7+ · Triggers referral stop</span>
+                  <span>10 · Severe</span>
                 </div>
               </div>
-            )}
 
-            <div className="mt-5 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={!consent || isStopped}
-                onClick={() => setCheckSubmitted(true)}
-                className={`min-h-[48px] cursor-pointer rounded-[3px] px-5 text-[0.95rem] font-bold text-white transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${
-                  isStopped
-                    ? "bg-[var(--status-stop)]"
-                    : "bg-[var(--status-active)] hover:bg-[var(--status-active-hover)]"
-                }`}
-              >
-                {isStopped ? "Blocked by safety gate" : "Check clearance"}
-              </button>
-              {checkSubmitted && !isStopped && (
-                <span className="inline-flex items-center gap-1.5 text-[0.88rem] font-bold text-[var(--status-safe)]">
-                  <CheckCircle2 className="h-4 w-4" strokeWidth={2} />
-                  Cleared — live video upload is coming soon
+              <div className="mt-5">
+                <label htmlFor="patient-note" className="block text-[0.88rem] font-bold">
+                  Optional movement note
+                </label>
+                <textarea
+                  id="patient-note"
+                  rows={2}
+                  value={intakeNote}
+                  onChange={(e) => setIntakeNote(e.target.value)}
+                  placeholder="Example: Right knee feels stiff walking downstairs."
+                  className="mt-1.5 w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+                  style={{ borderColor: "var(--rule-hairline)" }}
+                />
+              </div>
+
+              <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 text-[0.88rem] text-[var(--ink-muted)]">
+                <input
+                  id="consent-24h"
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => {
+                    setConsent(e.target.checked);
+                    setSubmitError(null);
+                  }}
+                  className="mt-0.5 h-5 w-5 accent-[#1E5099]"
+                />
+                <span>
+                  I consent to video processing for movement screening. Uploaded clips auto-delete
+                  after 24 hours and can be purged anytime.
                 </span>
+              </label>
+
+              {isStopped && (
+                <div
+                  role="alert"
+                  className="mt-5 rounded-[3px] border-[1.5px] p-4"
+                  style={{
+                    borderColor: "var(--status-stop)",
+                    backgroundColor: "var(--status-stop-tint)",
+                    color: "var(--status-stop-ink)",
+                  }}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
+                    <div>
+                      <p className="font-display text-[1.02rem] font-bold">
+                        Pause exercise and consult a licensed clinician.
+                      </p>
+                      <p className="mt-1 text-[0.88rem]">
+                        Triggered: {triggeredFlags.join(" · ")}. Submitting opens a clinician-referral
+                        stop dossier with zero exercise drills.
+                      </p>
+                      <Link
+                        href="/session/case-c-red-flag-stop"
+                        className="mt-2 inline-flex min-h-[40px] items-center gap-1 font-bold text-[var(--status-stop-ink)] underline"
+                      >
+                        <span>View sample referral dossier (Case C)</span>
+                        <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
               )}
-            </div>
+
+              {submitError && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-[3px] border-[1.5px] p-3.5 text-[0.88rem] font-bold"
+                  style={{
+                    borderColor: "var(--status-stop)",
+                    backgroundColor: "var(--status-stop-tint)",
+                    color: "var(--status-stop-ink)",
+                  }}
+                >
+                  {submitError}
+                </div>
+              )}
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className={`min-h-[48px] cursor-pointer rounded-[3px] px-5 text-[0.95rem] font-bold text-white transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isStopped
+                      ? "bg-[var(--status-stop)] hover:opacity-90"
+                      : "bg-[var(--status-active)] hover:bg-[var(--status-active-hover)]"
+                  }`}
+                >
+                  {submitting
+                    ? "Running safety gate..."
+                    : isStopped
+                      ? "Open referral dossier"
+                      : "Begin screening"}
+                </button>
+              </div>
+            </form>
           </div>
 
           {/* Right column: 3 Pre-analyzed reference cases */}

@@ -38,6 +38,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
   const frames = session.telemetry.frames;
   const duration = session.telemetry.duration_sec;
   const isStop = session.assessment.red_flag_override;
+  const isAwaitingUpload = !isStop && frames.length === 0;
 
   const [currentTime, setCurrentTime] = useState(
     session.telemetry.metrics.rep_peaks_sec[1] ??
@@ -112,7 +113,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
   return (
     <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">
       <BoardHeader
-        activeStation={isStop ? 1 : 4}
+        activeStation={isStop ? 1 : isAwaitingUpload ? 2 : 4}
         stopTriggered={isStop}
         onOpenTrace={() => setTraceOpen(true)}
         traceOpen={traceOpen}
@@ -133,10 +134,12 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
             </h1>
             <p className="font-mono-tabular mt-0.5 text-[0.78rem] text-[var(--ink-muted)]">
               {session.protocol_name} ·{" "}
-              {session.is_synthetic_demo ? "Synthetic demo fixture" : "Live Nebius session"}
+              {session.is_synthetic_demo ? "Synthetic demo fixture" : "Live screening session"}
               {isStop
                 ? " · Video upload halted"
-                : ` · Error band ±${session.telemetry.quality.estimated_error_deg.toFixed(0)}°`}
+                : isAwaitingUpload
+                  ? " · Awaiting video clip"
+                  : ` · Error band ±${session.telemetry.quality.estimated_error_deg.toFixed(0)}°`}
             </p>
           </div>
           <span
@@ -190,6 +193,38 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                     </li>
                   ))}
                 </ul>
+              </div>
+            ) : isAwaitingUpload ? (
+              <div
+                className="rounded-[4px] border-[1.5px] bg-[var(--plate-bg)] p-8"
+                style={{ borderColor: "var(--status-safe)" }}
+              >
+                <p className="font-mono-tabular inline-block rounded-[2px] border border-[var(--status-safe)] bg-[var(--status-safe-tint)] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[var(--status-safe)]">
+                  02 VIDEO · READY
+                </p>
+                <h2 className="font-display mt-4 text-[1.65rem] font-bold leading-tight text-[var(--ink-primary)]">
+                  Safety check cleared — ready for your movement clip
+                </h2>
+                <p className="mt-2.5 max-w-[56ch] text-[0.95rem] leading-relaxed text-[var(--ink-muted)]">
+                  Direct browser upload to Nebius Object Storage (24-hour auto-delete, up to
+                  30&nbsp;MB MP4/MOV) is coming soon. Your cleared intake session is saved with an
+                  anonymous ID.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/session/case-a-knee-valgus"
+                    className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
+                  >
+                    Inspect Case A sample
+                  </Link>
+                  <Link
+                    href="/"
+                    className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
+                    style={{ borderColor: "var(--rule-strong)" }}
+                  >
+                    Back to home
+                  </Link>
+                </div>
               </div>
             ) : (
               <>
@@ -381,6 +416,36 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
 
                 <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
                   <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                    Clinician referral actions only
+                  </h3>
+                  <p className="mt-1.5 text-[0.84rem] text-[var(--ink-muted)]">
+                    Exercise reminders and workouts are withheld on safety-stop sessions. Only
+                    clinician referral and appointment tools remain available.
+                  </p>
+                  <ul className="mt-2.5 space-y-2">
+                    {[
+                      { icon: Calendar, label: "Book in-person clinician evaluation" },
+                      { icon: Mail, label: "Email red-flag summary to clinician" },
+                    ].map((action) => (
+                      <li
+                        key={action.label}
+                        className="flex min-h-[44px] items-center justify-between gap-3 rounded-[3px] border bg-[var(--board-bg)] px-3 py-2 text-[0.85rem]"
+                        style={{ borderColor: "var(--rule-hairline)" }}
+                      >
+                        <span className="inline-flex items-center gap-2 font-bold text-[var(--ink-primary)]">
+                          <action.icon className="h-4 w-4 text-[var(--status-stop-ink)]" strokeWidth={1.75} />
+                          {action.label}
+                        </span>
+                        <span className="font-mono-tabular whitespace-nowrap text-[0.75rem] text-[var(--ink-muted)]">
+                          Coming soon
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
+                  <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
                     Questions to bring to your clinician
                   </h3>
                   <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[0.9rem]">
@@ -389,6 +454,44 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                     ))}
                   </ul>
                 </div>
+              </div>
+            ) : isAwaitingUpload ? (
+              <div
+                className="rounded-[4px] border bg-[var(--plate-bg)] p-6"
+                style={{ borderColor: "var(--rule-hairline)" }}
+              >
+                <h2 className="font-display text-[1.25rem] font-bold text-[var(--ink-primary)]">
+                  Cleared intake summary
+                </h2>
+                <p
+                  dir={language === "ar" ? "rtl" : "ltr"}
+                  className="mt-2 text-[0.94rem] leading-[1.6] text-[var(--ink-muted)]"
+                >
+                  {localizedSummary}
+                </p>
+                <dl className="mt-4 border-t-[1.5px] text-[0.88rem]" style={{ borderColor: "var(--rule-strong)" }}>
+                  {[
+                    ["Session ID", session.id],
+                    ["Protocol", session.protocol_name],
+                    ["Pain score", `${session.intake.pain_score} / 10`],
+                    ["Language", session.intake.language.toUpperCase()],
+                    ["24h consent", session.intake.consent_24h_delete ? "Confirmed" : "Missing"],
+                  ].map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="flex items-center justify-between border-b py-2"
+                      style={{ borderColor: "var(--rule-hairline)" }}
+                    >
+                      <dt className="text-[var(--ink-muted)]">{k}</dt>
+                      <dd className="font-mono-tabular font-semibold text-[var(--ink-primary)]">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {session.intake.patient_note && (
+                  <p className="mt-4 rounded-[3px] border bg-[var(--board-bg)] p-3 text-[0.88rem] text-[var(--ink-primary)]" style={{ borderColor: "var(--rule-hairline)" }}>
+                    “{session.intake.patient_note}”
+                  </p>
+                )}
               </div>
             ) : (
               <div>

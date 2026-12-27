@@ -26,6 +26,8 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
       const savedLang = window.localStorage.getItem("rehabbridge_lang") as LanguageCode | null;
       if (savedLang && ["en", "es", "fr", "hi", "ar"].includes(savedLang)) {
         setLanguage(savedLang);
+        document.documentElement.dir = savedLang === "ar" ? "rtl" : "ltr";
+        document.documentElement.lang = savedLang;
       }
     } catch {
       // Storage unavailable in restricted browsing contexts.

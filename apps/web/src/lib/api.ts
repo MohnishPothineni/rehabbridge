@@ -1,5 +1,5 @@
 import { FALLBACK_CASES, FALLBACK_CASE_SUMMARIES } from "./fallback-cases";
-import type { ReferenceCaseSummary, SessionDetail } from "./types";
+import type { RedFlagIntake, ReferenceCaseSummary, SessionDetail } from "./types";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
@@ -16,6 +16,25 @@ export async function fetchReferenceCases(): Promise<{
   } catch {
     return { cases: FALLBACK_CASE_SUMMARIES, source: "bundled_fallback" };
   }
+}
+
+export async function createSession(intake: RedFlagIntake): Promise<SessionDetail> {
+  const res = await fetch(`${API_BASE}/api/sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(intake),
+  });
+  if (!res.ok) {
+    let message = `Request failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as SessionDetail;
 }
 
 export async function fetchSessionDetail(id: string): Promise<{
