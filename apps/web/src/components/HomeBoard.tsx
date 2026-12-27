@@ -14,6 +14,7 @@ import { useAccessibility } from "./AccessibilityProvider";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { createSession } from "@/lib/api";
+import { PROTOCOL_GUIDES } from "@/lib/exercise-guides";
 import type { ProtocolId, ReferenceCaseSummary, SessionDetail } from "@/lib/types";
 
 interface HomeBoardProps {
@@ -188,6 +189,9 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                       <div className="font-display text-[1.05rem] font-semibold leading-snug text-[var(--ink-primary)]">
                         {proto.name}
                       </div>
+                      <div className="mt-0.5 text-[0.84rem] text-[var(--ink-primary)]">
+                        {PROTOCOL_GUIDES[proto.id as ProtocolId].plainLabel}
+                      </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-[var(--ink-muted)]">
                         <span>
                           {proto.setup}{" "}
@@ -349,6 +353,12 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                     </option>
                   ))}
                 </select>
+                <p
+                  data-testid="intake-protocol-hint"
+                  className="mt-1.5 text-[0.82rem] text-[var(--ink-muted)]"
+                >
+                  {PROTOCOL_GUIDES[protocolId].plainLabel} · {PROTOCOL_GUIDES[protocolId].repsAndPace}
+                </p>
               </div>
 
               <div className="space-y-2.5">

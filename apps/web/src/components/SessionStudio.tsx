@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertOctagon,
   Calendar,
+  ChevronDown,
   ChevronLeft,
   ExternalLink,
   FileText,
@@ -21,6 +22,8 @@ import { AngleTraceChart } from "./AngleTraceChart";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
+import { ProtocolGuideCard } from "./ProtocolGuideCard";
+import { getDrillGuide } from "@/lib/exercise-guides";
 import {
   authorizeComposioToolkit,
   deleteSession,
@@ -78,6 +81,10 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const [traceOpen, setTraceOpen] = useState(false);
   const [traceState, setTraceState] = useState<PipelineTrace>(initialSession.trace);
   const [tab, setTab] = useState<DossierTab>("summary");
+  const [expandedDrills, setExpandedDrills] = useState<Record<string, boolean>>({});
+  const toggleDrill = (title: string) => {
+    setExpandedDrills((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
   const [careMode, setCareMode] = useState<"demo_workspace" | "user_oauth">("demo_workspace");
   const [skeletonOnly, setSkeletonOnly] = useState(true);
   const [careBusy, setCareBusy] = useState(false);
@@ -605,6 +612,11 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   short-lived signed <code className="font-mono-tabular">PUT</code> URL with
                   24-hour auto-delete expiry.
                 </p>
+
+                <ProtocolGuideCard
+                  protocolId={session.telemetry.protocol_id}
+                  protocolName={session.protocol_name}
+                />
 
                 <div className="mt-6 space-y-4">
                   <div className="flex flex-wrap items-center gap-3">
@@ -1276,21 +1288,89 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         <h2 className="font-display text-[1.2rem] font-bold">
                           Recommended low-risk drills
                         </h2>
+                        <p className="mt-1 text-[0.84rem] text-[var(--ink-muted)]">
+                          Not sure how to do a drill? Expand{" "}
+                          <span className="font-semibold text-[var(--ink-primary)]">
+                            How to do this
+                          </span>{" "}
+                          below, stay at or under 3/10 discomfort, or bring the clinician
+                          questions to a PT.
+                        </p>
                         <ul className="mt-3 divide-y border-y" style={{ borderColor: "var(--rule-hairline)" }}>
-                          {session.assessment.drills.map((drill) => (
-                            <li key={drill.title} className="py-3.5">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <h3 className="font-bold text-[var(--ink-primary)]">{drill.title}</h3>
-                                <span className="font-mono-tabular text-[0.75rem] font-semibold text-[var(--status-active)]">
-                                  [{drill.citation_id}]
-                                </span>
-                              </div>
-                              <p className="font-mono-tabular mt-0.5 text-[0.8rem] text-[var(--status-safe)]">
-                                {drill.dosage}
-                              </p>
-                              <p className="mt-1 text-[0.88rem] text-[var(--ink-muted)]">{drill.cue}</p>
-                            </li>
-                          ))}
+                          {session.assessment.drills.map((drill) => {
+                            const isExpanded = Boolean(expandedDrills[drill.title]);
+                            const guide = getDrillGuide(
+                              drill.title,
+                              session.telemetry.protocol_id,
+                            );
+                            const linkedCitation = session.assessment.citations.find(
+                              (c) => c.id === drill.citation_id,
+                            );
+                            return (
+                              <li key={drill.title} className="py-3.5">
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <h3 className="font-bold text-[var(--ink-primary)]">{drill.title}</h3>
+                                  <span className="font-mono-tabular text-[0.75rem] font-semibold text-[var(--status-active)]">
+                                    [{drill.citation_id}]
+                                  </span>
+                                </div>
+                                <p className="font-mono-tabular mt-0.5 text-[0.8rem] text-[var(--status-safe)]">
+                                  {drill.dosage}
+                                </p>
+                                <p className="mt-1 text-[0.88rem] text-[var(--ink-muted)]">{drill.cue}</p>
+                                <button
+                                  type="button"
+                                  aria-expanded={isExpanded}
+                                  onClick={() => toggleDrill(drill.title)}
+                                  className="mt-2 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-[0.84rem] font-bold text-[var(--status-active)] hover:underline"
+                                >
+                                  <span>How to do this (3 steps) &amp; easier version</span>
+                                  <ChevronDown
+                                    className={`h-4 w-4 transition-transform duration-150 ${
+                                      isExpanded ? "rotate-180" : ""
+                                    }`}
+                                    strokeWidth={2}
+                                  />
+                                </button>
+                                {isExpanded && (
+                                  <div
+                                    data-testid="drill-guide-panel"
+                                    className="mt-2 space-y-3 rounded-[3px] border bg-[var(--board-bg)] p-3.5 text-[0.86rem]"
+                                    style={{ borderColor: "var(--rule-hairline)" }}
+                                  >
+                                    <ol className="list-decimal space-y-1.5 pl-5 leading-relaxed text-[var(--ink-primary)]">
+                                      {guide.steps.map((step) => (
+                                        <li key={step}>{step}</li>
+                                      ))}
+                                    </ol>
+                                    <div
+                                      className="rounded-[3px] border bg-[var(--tray-bg)] p-2.5 text-[0.82rem] leading-relaxed text-[var(--ink-tray-muted)]"
+                                      style={{ borderColor: "var(--rule-hairline)" }}
+                                    >
+                                      <span className="font-bold text-[var(--ink-primary)]">
+                                        Easier version:{" "}
+                                      </span>
+                                      {guide.easierOption}
+                                    </div>
+                                    <p className="text-[0.82rem] font-semibold text-[var(--status-drift-ink)]">
+                                      Skip &amp; ask a clinician if: {guide.avoidIf}
+                                    </p>
+                                    {linkedCitation && (
+                                      <a
+                                        href={linkedCitation.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex min-h-[44px] items-center gap-1.5 font-bold text-[var(--status-active)] hover:underline"
+                                      >
+                                        <span>Read illustrated guide on {linkedCitation.domain}</span>
+                                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                      </a>
+                                    )}
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
 
