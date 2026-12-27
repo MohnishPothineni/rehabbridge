@@ -11,6 +11,11 @@ interface GoniometerCanvasProps {
   showLandmarks: boolean;
   showRefBand: boolean;
   compact?: boolean;
+  videoUrl?: string | null;
+  videoRef?: React.RefObject<HTMLVideoElement | null>;
+  isSyntheticDemo?: boolean;
+  onVideoTimeUpdate?: (timeSec: number) => void;
+  onVideoEnded?: () => void;
 }
 
 const W = 520;
@@ -78,6 +83,11 @@ export function GoniometerCanvas({
   showLandmarks,
   showRefBand,
   compact = false,
+  videoUrl = null,
+  videoRef,
+  isSyntheticDemo = true,
+  onVideoTimeUpdate,
+  onVideoEnded,
 }: GoniometerCanvasProps) {
   const isShoulder = protocolId === "shoulder_abduction";
   const lm = frame?.landmarks_2d ?? {};
@@ -221,9 +231,10 @@ export function GoniometerCanvas({
         style={{ borderColor: "var(--rule-hairline)" }}
       >
         <span className="font-mono-tabular rounded-[2px] border border-[var(--rule-hairline)] bg-[var(--tray-bg)] px-2 py-0.5 text-[0.75rem] font-semibold text-[var(--ink-primary)]">
-          Synthetic demo
+          {videoUrl && !isSyntheticDemo ? "Live video · 3D overlay" : "Synthetic demo"}
         </span>
         <span
+          data-testid="goniometer-delta-pill"
           className="font-mono-tabular rounded-[2px] border px-2 py-0.5 text-[0.75rem] font-semibold"
           style={{
             backgroundColor: isDrift ? "var(--status-drift-tint)" : "var(--status-safe-tint)",
@@ -235,156 +246,191 @@ export function GoniometerCanvas({
         </span>
       </div>
 
-      {/* Pure geometric SVG measurement stage */}
-      <svg
-        viewBox={`0 ${vbY} ${W} ${vbH}`}
-        preserveAspectRatio="xMidYMid meet"
-        role="img"
-        aria-label={`Digital goniometer showing ${metrics.primary_metric_label}: left ${primaryLeft.toFixed(1)} degrees, right ${primaryRight.toFixed(1)} degrees`}
-        className={`block w-full bg-[#F9FAFC] ${compact ? "aspect-[520/330]" : "aspect-[520/330] max-h-[340px]"}`}
+      {/* Video backdrop (when available) + pure geometric SVG measurement overlay */}
+      <div
+        className={`relative w-full aspect-[520/330] ${compact ? "" : "max-h-[340px]"} ${
+          videoUrl ? "bg-[#101418]" : "bg-[#F9FAFC]"
+        }`}
       >
-        <defs>
-          <pattern id="goni-grid" width="28" height="28" patternUnits="userSpaceOnUse">
-            <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#E5E9F0" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect x="0" y={vbY} width={W} height={vbH} fill="#F9FAFC" />
-        <rect x="0" y={vbY} width={W} height={vbH} fill="url(#goni-grid)" />
-
-        <line x1="28" y1="288" x2={W - 28} y2="288" stroke="#9AA5B4" strokeWidth="1.25" />
-
-        {showRefBand && !isShoulder && verticalRefTop !== null && rHip && rAnkle && (
-          <line
-            x1={verticalRefTop}
-            y1={rHip[1]}
-            x2={verticalRefTop}
-            y2={rAnkle[1]}
-            stroke="#1E5099"
-            strokeWidth="1.25"
-            strokeDasharray="4 4"
-            opacity="0.7"
+        {videoUrl && (
+          <video
+            ref={videoRef}
+            src={videoUrl}
+            playsInline
+            muted
+            preload="metadata"
+            onTimeUpdate={(e) => onVideoTimeUpdate?.(e.currentTarget.currentTime)}
+            onEnded={onVideoEnded}
+            className="absolute inset-0 h-full w-full bg-[#101418] object-contain"
           />
         )}
 
-        {showGoniometer && jointVertex && (
-          <g>
-            {showRefBand && (
-              <path
-                d={arcLinePath(jointVertex[0], jointVertex[1], 66, refStartDeg, refEndDeg)}
-                fill="none"
-                stroke="#116149"
-                strokeWidth="2.5"
-                strokeDasharray="5 4"
-                opacity="0.72"
-              />
-            )}
-            <path
-              d={arcSectorPath(jointVertex[0], jointVertex[1], 48, activeStartDeg, activeSweepDeg)}
-              fill={activeFill}
-              stroke={activeColor}
-              strokeWidth="1.5"
-            />
-            {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
-              const tickDeg = activeStartDeg + activeSweepDeg * frac;
-              const rad = (tickDeg * Math.PI) / 180;
-              return (
-                <line
-                  key={frac}
-                  x1={jointVertex[0] + 42 * Math.cos(rad)}
-                  y1={jointVertex[1] + 42 * Math.sin(rad)}
-                  x2={jointVertex[0] + 52 * Math.cos(rad)}
-                  y2={jointVertex[1] + 52 * Math.sin(rad)}
-                  stroke={activeColor}
-                  strokeWidth="1.2"
-                  opacity="0.85"
-                />
-              );
-            })}
-          </g>
-        )}
-
-        {head && (
-          <circle
-            cx={head[0]}
-            cy={head[1]}
-            r="13"
-            fill="#FFFFFF"
-            stroke="#101418"
-            strokeWidth={Math.max(1.5, strokeWidth * 0.75)}
-          />
-        )}
-
-        {bones.map((bone, idx) => {
-          if (!bone.a || !bone.b) return null;
-          return (
-            <line
-              key={idx}
-              x1={bone.a[0]}
-              y1={bone.a[1]}
-              x2={bone.b[0]}
-              y2={bone.b[1]}
-              stroke={bone.highlight ? activeColor : "#101418"}
-              strokeWidth={bone.highlight ? strokeWidth + 0.6 : strokeWidth}
-              strokeLinecap="round"
-            />
-          );
-        })}
-
-        {showLandmarks &&
-          landmarkList.map(
-            (lmItem) =>
-              lmItem.pos && (
-                <circle
-                  key={lmItem.key}
-                  cx={lmItem.pos[0]}
-                  cy={lmItem.pos[1]}
-                  r="4.5"
-                  fill="#FFFFFF"
-                  stroke={
-                    lmItem.key === (isShoulder ? "l_sh" : "r_kn") ? activeColor : "#101418"
-                  }
-                  strokeWidth="2"
-                />
-              ),
+        <svg
+          viewBox={`0 ${vbY} ${W} ${vbH}`}
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label={`Digital goniometer showing ${metrics.primary_metric_label}: left ${primaryLeft.toFixed(1)} degrees, right ${primaryRight.toFixed(1)} degrees`}
+          className={
+            videoUrl
+              ? "pointer-events-none relative z-10 block h-full w-full"
+              : "block h-full w-full bg-[#F9FAFC]"
+          }
+        >
+          {!videoUrl && (
+            <>
+              <defs>
+                <pattern id="goni-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+                  <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#E5E9F0" strokeWidth="1" />
+                </pattern>
+              </defs>
+              <rect x="0" y={vbY} width={W} height={vbH} fill="#F9FAFC" />
+              <rect x="0" y={vbY} width={W} height={vbH} fill="url(#goni-grid)" />
+            </>
           )}
 
-        {showGoniometer && jointVertex && leaderStart && (
-          <g>
-            <line
-              x1={leaderStart[0]}
-              y1={leaderStart[1]}
-              x2={leaderEndX}
-              y2={leaderEndY}
-              stroke={activeColor}
-              strokeWidth="1"
-              strokeDasharray="2 2"
-            />
-            <g transform={`translate(${calloutAnchorX}, ${calloutAnchorY})`}>
-              <rect
-                x="0"
-                y="0"
-                width="124"
-                height="30"
-                rx="3"
-                fill="#FFFFFF"
-                stroke={activeColor}
-                strokeWidth="1.25"
-              />
-              <text
-                x="62"
-                y="19.5"
-                textAnchor="middle"
-                fill={activeInk}
-                fontSize="13"
-                fontWeight="600"
-                fontFamily="var(--font-mono)"
-              >
-                {activeSideAngle.toFixed(1)}° ±{estimatedErrorDeg.toFixed(0)}°
-              </text>
+          <line x1="28" y1="288" x2={W - 28} y2="288" stroke="#9AA5B4" strokeWidth="1.25" />
+
+          {showRefBand && (
+            <g data-testid="goniometer-ref-band">
+              {!isShoulder && verticalRefTop !== null && rHip && rAnkle && (
+                <line
+                  x1={verticalRefTop}
+                  y1={rHip[1]}
+                  x2={verticalRefTop}
+                  y2={rAnkle[1]}
+                  stroke="#1E5099"
+                  strokeWidth="1.25"
+                  strokeDasharray="4 4"
+                  opacity="0.7"
+                />
+              )}
+              {jointVertex && (
+                <path
+                  d={arcLinePath(jointVertex[0], jointVertex[1], 66, refStartDeg, refEndDeg)}
+                  fill="none"
+                  stroke="#116149"
+                  strokeWidth="2.5"
+                  strokeDasharray="5 4"
+                  opacity="0.72"
+                />
+              )}
             </g>
-          </g>
-        )}
-      </svg>
+          )}
+
+          {showGoniometer && jointVertex && (
+            <g data-testid="goniometer-arc">
+              <path
+                d={arcSectorPath(jointVertex[0], jointVertex[1], 48, activeStartDeg, activeSweepDeg)}
+                fill={activeFill}
+                stroke={activeColor}
+                strokeWidth="1.5"
+              />
+              {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+                const tickDeg = activeStartDeg + activeSweepDeg * frac;
+                const rad = (tickDeg * Math.PI) / 180;
+                return (
+                  <line
+                    key={frac}
+                    x1={jointVertex[0] + 42 * Math.cos(rad)}
+                    y1={jointVertex[1] + 42 * Math.sin(rad)}
+                    x2={jointVertex[0] + 52 * Math.cos(rad)}
+                    y2={jointVertex[1] + 52 * Math.sin(rad)}
+                    stroke={activeColor}
+                    strokeWidth="1.2"
+                    opacity="0.85"
+                  />
+                );
+              })}
+            </g>
+          )}
+
+          {head && (
+            <circle
+              cx={head[0]}
+              cy={head[1]}
+              r="13"
+              fill="#FFFFFF"
+              stroke="#101418"
+              strokeWidth={Math.max(1.5, strokeWidth * 0.75)}
+            />
+          )}
+
+          {bones.map((bone, idx) => {
+            if (!bone.a || !bone.b) return null;
+            return (
+              <line
+                key={idx}
+                x1={bone.a[0]}
+                y1={bone.a[1]}
+                x2={bone.b[0]}
+                y2={bone.b[1]}
+                stroke={bone.highlight ? activeColor : "#101418"}
+                strokeWidth={bone.highlight ? strokeWidth + 0.6 : strokeWidth}
+                strokeLinecap="round"
+              />
+            );
+          })}
+
+          {showLandmarks && (
+            <g data-testid="goniometer-landmarks">
+              {landmarkList.map(
+                (lmItem) =>
+                  lmItem.pos && (
+                    <circle
+                      key={lmItem.key}
+                      cx={lmItem.pos[0]}
+                      cy={lmItem.pos[1]}
+                      r="4.5"
+                      fill="#FFFFFF"
+                      stroke={
+                        lmItem.key === (isShoulder ? "l_sh" : "r_kn") ? activeColor : "#101418"
+                      }
+                      strokeWidth="2"
+                    />
+                  ),
+              )}
+            </g>
+          )}
+
+          {showGoniometer && jointVertex && leaderStart && (
+            <g>
+              <line
+                x1={leaderStart[0]}
+                y1={leaderStart[1]}
+                x2={leaderEndX}
+                y2={leaderEndY}
+                stroke={activeColor}
+                strokeWidth="1"
+                strokeDasharray="2 2"
+              />
+              <g transform={`translate(${calloutAnchorX}, ${calloutAnchorY})`}>
+                <rect
+                  x="0"
+                  y="0"
+                  width="124"
+                  height="30"
+                  rx="3"
+                  fill="#FFFFFF"
+                  stroke={activeColor}
+                  strokeWidth="1.25"
+                />
+                <text
+                  data-testid="goniometer-angle-callout"
+                  x="62"
+                  y="19.5"
+                  textAnchor="middle"
+                  fill={activeInk}
+                  fontSize="13"
+                  fontWeight="600"
+                  fontFamily="var(--font-mono)"
+                >
+                  {activeSideAngle.toFixed(1)}° ±{estimatedErrorDeg.toFixed(0)}°
+                </text>
+              </g>
+            </g>
+          )}
+        </svg>
+      </div>
 
       {/* Crisp HTML bottom calibration bar */}
       <div

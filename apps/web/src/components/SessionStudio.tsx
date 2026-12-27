@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertOctagon,
@@ -20,6 +20,7 @@ import { AngleTraceChart } from "./AngleTraceChart";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
+import { getAdjacentEventTime, interpolatePoseFrame } from "@/lib/pose-interpolation";
 import type { SessionDetail } from "@/lib/types";
 
 interface SessionStudioProps {
@@ -37,75 +38,130 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
 
   const frames = session.telemetry.frames;
   const duration = session.telemetry.duration_sec;
+  const videoUrl = session.telemetry.video_url ?? null;
   const isStop = session.assessment.red_flag_override;
   const isAwaitingUpload = !isStop && frames.length === 0;
 
-  const [currentTime, setCurrentTime] = useState(
+  const initialTime =
     session.telemetry.metrics.rep_peaks_sec[1] ??
-      session.telemetry.metrics.rep_peaks_sec[0] ??
-      session.telemetry.flagged_events[0]?.timestamp_sec ??
-      0,
-  );
+    session.telemetry.metrics.rep_peaks_sec[0] ??
+    session.telemetry.flagged_events[0]?.timestamp_sec ??
+    0;
+  const [currentTime, setCurrentTime] = useState(initialTime);
+  const currentTimeRef = useRef(currentTime);
+  currentTimeRef.current = currentTime;
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const traceButtonRef = useRef<HTMLButtonElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [showGoniometer, setShowGoniometer] = useState(true);
   const [showLandmarks, setShowLandmarks] = useState(true);
   const [showRefBand, setShowRefBand] = useState(true);
 
+  const seekTo = useCallback(
+    (nextTime: number, pausePlayback = false) => {
+      const clamped = Math.max(0, Math.min(duration, Math.round(nextTime * 100) / 100));
+      if (pausePlayback) {
+        setPlaying(false);
+        if (videoRef.current) videoRef.current.pause();
+      }
+      if (videoRef.current && duration > 0) {
+        videoRef.current.currentTime = clamped;
+      }
+      currentTimeRef.current = clamped;
+      setCurrentTime(clamped);
+    },
+    [duration],
+  );
+
+  const closeTrace = useCallback(() => {
+    setTraceOpen(false);
+    requestAnimationFrame(() => traceButtonRef.current?.focus());
+  }, []);
+
   useEffect(() => {
-    if (!playing || duration <= 0) return;
+    if (!playing || duration <= 0) {
+      if (videoRef.current && !videoRef.current.paused) {
+        videoRef.current.pause();
+      }
+      return;
+    }
+
     let rafId = 0;
+    const videoEl = videoUrl ? videoRef.current : null;
+    if (videoEl) {
+      void videoEl.play().catch(() => {
+        setPlaying(false);
+      });
+      const tickVideo = () => {
+        if (!videoEl.paused) {
+          currentTimeRef.current = videoEl.currentTime;
+          setCurrentTime(videoEl.currentTime);
+        }
+        rafId = requestAnimationFrame(tickVideo);
+      };
+      rafId = requestAnimationFrame(tickVideo);
+      return () => {
+        cancelAnimationFrame(rafId);
+        videoEl.pause();
+      };
+    }
+
     let lastTs = performance.now();
-    const tick = (now: number) => {
-      const dt = (now - lastTs) / 1000;
+    const tickSynthetic = (now: number) => {
+      const dt = Math.min((now - lastTs) / 1000, 0.1);
       lastTs = now;
       setCurrentTime((prev) => {
         const next = prev + dt;
-        return next >= duration ? 0 : next;
+        const wrapped = next >= duration ? 0 : next;
+        currentTimeRef.current = wrapped;
+        return wrapped;
       });
-      rafId = requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(tickSynthetic);
     };
-    rafId = requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tickSynthetic);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, duration]);
+  }, [playing, duration, videoUrl]);
 
   useEffect(() => {
     if (isStop || duration <= 0) return;
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (traceOpen) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         setPlaying((p) => !p);
       } else if (e.key === "ArrowRight") {
-        setCurrentTime((t) => Math.min(duration, Math.round((t + 0.25) * 100) / 100));
+        e.preventDefault();
+        seekTo(currentTimeRef.current + 0.25);
       } else if (e.key === "ArrowLeft") {
-        setCurrentTime((t) => Math.max(0, Math.round((t - 0.25) * 100) / 100));
-      } else if (e.key.toLowerCase() === "j" || e.key.toLowerCase() === "k") {
-        const events = session.telemetry.flagged_events;
-        if (events.length === 0) return;
-        const nextIdx =
-          e.key.toLowerCase() === "j"
-            ? events.findIndex((ev) => ev.timestamp_sec > currentTime + 0.1)
-            : [...events].reverse().findIndex((ev) => ev.timestamp_sec < currentTime - 0.1);
-        if (nextIdx >= 0) {
-          const target =
-            e.key.toLowerCase() === "j" ? events[nextIdx] : events[events.length - 1 - nextIdx];
-          setCurrentTime(target.timestamp_sec);
-        }
+        e.preventDefault();
+        seekTo(currentTimeRef.current - 0.25);
+      } else if (e.key.toLowerCase() === "j") {
+        const hit = getAdjacentEventTime(
+          session.telemetry.flagged_events,
+          currentTimeRef.current,
+          "next",
+        );
+        if (hit !== null) seekTo(hit, true);
+      } else if (e.key.toLowerCase() === "k") {
+        const hit = getAdjacentEventTime(
+          session.telemetry.flagged_events,
+          currentTimeRef.current,
+          "prev",
+        );
+        if (hit !== null) seekTo(hit, true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [currentTime, duration, isStop, session.telemetry.flagged_events]);
+  }, [duration, isStop, seekTo, session.telemetry.flagged_events, traceOpen]);
 
-  const currentFrame =
-    frames.length > 0
-      ? frames.reduce((closest, candidate) =>
-          Math.abs(candidate.t - currentTime) < Math.abs(closest.t - currentTime)
-            ? candidate
-            : closest,
-        )
-      : null;
+  const currentFrame = interpolatePoseFrame(frames, currentTime);
 
   const localizedSummary =
     session.assessment.translations[language] || session.assessment.plain_language_summary;
@@ -117,6 +173,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
         stopTriggered={isStop}
         onOpenTrace={() => setTraceOpen(true)}
         traceOpen={traceOpen}
+        traceButtonRef={traceButtonRef}
       />
 
       <main className="mx-auto max-w-[1400px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
@@ -124,7 +181,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
           <div>
             <Link
               href="/"
-              className="inline-flex min-h-[36px] items-center gap-1 text-[0.86rem] font-bold text-[var(--status-active)] no-underline hover:underline"
+              className="inline-flex min-h-[44px] items-center gap-1 text-[0.86rem] font-bold text-[var(--status-active)] no-underline hover:underline"
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={2} />
               Back to triage board
@@ -236,6 +293,14 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                   showGoniometer={showGoniometer}
                   showLandmarks={showLandmarks}
                   showRefBand={showRefBand}
+                  videoUrl={videoUrl}
+                  videoRef={videoRef}
+                  isSyntheticDemo={session.is_synthetic_demo}
+                  onVideoTimeUpdate={(t) => {
+                    currentTimeRef.current = t;
+                    setCurrentTime(t);
+                  }}
+                  onVideoEnded={() => setPlaying(false)}
                 />
 
                 {/* Playback & layer controls */}
@@ -243,27 +308,49 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                   <button
                     type="button"
                     onClick={() => setPlaying((p) => !p)}
-                    className="inline-flex min-h-[44px] min-w-[96px] cursor-pointer items-center justify-center gap-1.5 rounded-[3px] bg-[var(--status-active)] px-3.5 text-[0.88rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
+                    className="inline-flex min-h-[48px] min-w-[96px] cursor-pointer items-center justify-center gap-1.5 rounded-[3px] bg-[var(--status-active)] px-3.5 text-[0.88rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
                   >
                     {playing ? <Pause className="h-4 w-4" strokeWidth={2} /> : <Play className="h-4 w-4" strokeWidth={2} />}
                     <span>{playing ? "Pause" : "Play"}</span>
                   </button>
-                  <span className="font-mono-tabular text-[0.86rem] font-semibold text-[var(--ink-primary)]">
+                  <span
+                    data-testid="playback-time"
+                    className="font-mono-tabular text-[0.86rem] font-semibold text-[var(--ink-primary)]"
+                  >
                     {currentTime.toFixed(1)}s / {duration.toFixed(1)}s
                   </span>
-                  <input
-                    aria-label="Playback timeline"
-                    type="range"
-                    min={0}
-                    max={duration}
-                    step={0.1}
-                    value={currentTime}
-                    onChange={(e) => {
-                      setPlaying(false);
-                      setCurrentTime(Number(e.target.value));
-                    }}
-                    className="board-range flex-1"
-                  />
+                  <div className="relative flex flex-1 items-center">
+                    {session.telemetry.flagged_events.map((ev) => {
+                      const pct =
+                        duration > 0
+                          ? Math.max(0, Math.min(100, (ev.timestamp_sec / duration) * 100))
+                          : 0;
+                      return (
+                        <span
+                          key={ev.code}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-1/2 h-3 w-[2px] -translate-x-1/2 -translate-y-1/2"
+                          style={{
+                            left: `${pct}%`,
+                            backgroundColor:
+                              ev.severity === "stop"
+                                ? "var(--status-stop)"
+                                : "var(--status-drift)",
+                          }}
+                        />
+                      );
+                    })}
+                    <input
+                      aria-label="Playback timeline"
+                      type="range"
+                      min={0}
+                      max={duration}
+                      step={0.05}
+                      value={currentTime}
+                      onChange={(e) => seekTo(Number(e.target.value), true)}
+                      className="board-range relative z-10 flex-1"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -281,7 +368,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                       type="button"
                       aria-pressed={item.active}
                       onClick={item.toggle}
-                      className="min-h-[40px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
+                      className="min-h-[44px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
                       style={{
                         borderColor: item.active ? "var(--status-active)" : "var(--rule-hairline)",
                         backgroundColor: item.active ? "var(--status-active-tint)" : "var(--plate-bg)",
@@ -303,25 +390,28 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                       Flagged moments (click to jump)
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {session.telemetry.flagged_events.map((ev) => (
-                        <button
-                          key={ev.code}
-                          type="button"
-                          onClick={() => {
-                            setPlaying(false);
-                            setCurrentTime(ev.timestamp_sec);
-                          }}
-                          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-[3px] border px-3 text-[0.84rem] font-bold"
-                          style={{
-                            borderColor: "var(--status-drift)",
-                            backgroundColor: "var(--status-drift-tint)",
-                            color: "var(--status-drift-ink)",
-                          }}
-                        >
-                          <span className="font-mono-tabular">{ev.timestamp_sec.toFixed(1)}s</span>
-                          <span>{ev.label}</span>
-                        </button>
-                      ))}
+                      {session.telemetry.flagged_events.map((ev) => {
+                        const isNear = Math.abs(ev.timestamp_sec - currentTime) <= 0.35;
+                        return (
+                          <button
+                            key={ev.code}
+                            type="button"
+                            aria-current={isNear ? "true" : undefined}
+                            onClick={() => seekTo(ev.timestamp_sec, true)}
+                            className={`inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-[3px] px-3 text-[0.84rem] font-bold ${
+                              isNear ? "border-[1.5px]" : "border"
+                            }`}
+                            style={{
+                              borderColor: isNear ? "var(--status-drift-ink)" : "var(--status-drift)",
+                              backgroundColor: "var(--status-drift-tint)",
+                              color: "var(--status-drift-ink)",
+                            }}
+                          >
+                            <span className="font-mono-tabular">{ev.timestamp_sec.toFixed(1)}s</span>
+                            <span>{ev.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -333,10 +423,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                   durationSec={duration}
                   currentTime={currentTime}
                   flaggedEvents={session.telemetry.flagged_events}
-                  onSeek={(t) => {
-                    setPlaying(false);
-                    setCurrentTime(t);
-                  }}
+                  onSeek={(t) => seekTo(t, true)}
                 />
               </>
             )}
@@ -354,7 +441,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
               <button
                 type="button"
                 disabled={session.is_reference_case}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[3px] border px-3 text-[0.82rem] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[3px] border px-3 text-[0.82rem] font-bold disabled:cursor-not-allowed disabled:opacity-50"
                 style={{
                   borderColor: "var(--status-stop)",
                   color: "var(--status-stop-ink)",
@@ -721,7 +808,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
 
       <PipelineTraceDrawer
         open={traceOpen}
-        onClose={() => setTraceOpen(false)}
+        onClose={closeTrace}
         trace={session.trace}
         dataSource={dataSource}
       />

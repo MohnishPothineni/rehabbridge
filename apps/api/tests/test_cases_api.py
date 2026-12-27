@@ -36,6 +36,8 @@ def test_get_case_a_knee_valgus() -> None:
     assert data["telemetry"]["metrics"]["asymmetry_delta_deg"] == 18.6
     assert data["telemetry"]["quality"]["estimated_error_deg"] == 4.0
     assert len(data["telemetry"]["frames"]) == 110
+    assert "video_url" in data["telemetry"]
+    assert data["telemetry"]["video_url"] is None
     assert len(data["assessment"]["citations"]) >= 2
 
 

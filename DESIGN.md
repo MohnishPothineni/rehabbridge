@@ -250,7 +250,7 @@ Fonts load via `next/font/google` in `apps/web/src/app/layout.tsx` with `display
 - **Body** (Atkinson Hyperlegible 400/700, `0.88rem`–`1rem`, `line-height: 1.55`–`1.6`): Clinical summaries, intake labels, citations, and footer text.
 - **Table & Section Label** (Atkinson Hyperlegible 600, `0.75rem`–`0.82rem`, uppercase, `0.04em`): Protocol table header (`BAY`, `MOVEMENT PROTOCOL`, `ACTION`) and dossier sub-list labels.
 - **Metric Mono** (Overpass Mono 600, `0.85rem`–`1.08rem`, `tabular-nums`): Knee readout tiles, headline metrics, and SVG angle callout (`13px` SVG text).
-- **Label Mono** (Overpass Mono 400/600, `0.75rem`–`0.78rem`, `tabular-nums`): Bay codes, station rail numbers, badges, chart ticks (`10.5px` SVG text), timestamps, and trace metadata. Note: `PipelineTraceDrawer.tsx` currently renders the Tavily domain string at `0.72rem` (minor drift below the `0.75rem` floor).
+- **Label Mono** (Overpass Mono 400/600, `0.75rem`–`0.78rem`, `tabular-nums`): Bay codes, station rail numbers, badges, chart ticks (`10.5px` SVG text), timestamps, and trace metadata (including Tavily domains at `0.75rem`).
 
 Root scaling: `html` defaults to `16px`; `html[data-large-text="true"]` shifts root font size to `18.5px` (~15.6% larger) across all `rem`-based typography.
 
@@ -324,8 +324,8 @@ Dossier switches between `Summary`, `Evidence`, and `Care Plan` across a 3-colum
 - **Interactive States:** Rows hover to `#FFFFFF`; secondary buttons and checkbox rows hover to `#ECEFF4`; primary buttons darken to `#163D76`; disabled primary/danger controls drop opacity (`0.45` / `0.5`) with `cursor: not-allowed`.
 - **Error / Safety Stop:** Triggering any red-flag checkbox or `pain >= 7` renders a `role="alert"` crimson-bordered stop banner, halts upload/clearance (`Blocked by safety gate`), switches Station `01` to `#FDECEC` / `#991B1B`, and on `/session/case-c-red-flag-stop` replaces the goniometer with a deterministic halt panel.
 - **Keyboard & Motion:** Studio supports `Space` (play/pause), `←`/`→` (`0.25s` step), `J`/`K` (flagged-moment jumps), and `Escape` (close drawer). `prefers-reduced-motion: reduce` collapses animations/transitions to `0.01ms` and disables smooth scroll.
-- **Multilingual & RTL:** Persistent `A+ Text` scales root font size (`16px` → `18.5px`) in `localStorage`; language selector switches EN/ES/FR/HI/AR. Note (drift): `AccessibilityProvider.tsx` applies `document.documentElement.dir = "rtl"` on interactive change, not on initial `localStorage` hydration (only the summary paragraph in `SessionStudio.tsx` binds `dir` directly).
-- **Touch Target Drift (not canonized):** `PRODUCT.md` targets `48px+` touch targets. Primary CTAs, red-flag rows, dossier tabs, and care rows meet `48px`, while header utility controls (`40px`), wordmark link (`44px`), playback/layer/danger buttons (`40px`–`44px`), and the `Back to triage board` link (`36px`) currently ship smaller.
+- **Multilingual & RTL:** Persistent `A+ Text` scales root font size (`16px` → `18.5px`) in `localStorage`; language selector switches EN/ES/FR/HI/AR and hydrates `document.documentElement.dir` and `lang` on reload.
+- **Touch Targets:** Primary CTAs, `Play`/`Pause`, red-flag rows, flagged-moment jump chips, dossier tabs, and care rows meet `48px`; header utility controls (`Pipeline Trace`, `A+ Text`, `Language`), wordmark link, layer toggles, `Back to triage board` link, and destructive delete button meet `44px`.
 
 ## Do's and Don'ts
 

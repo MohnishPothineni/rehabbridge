@@ -87,6 +87,8 @@ class PoseTelemetry(BaseModel):
     flagged_events: list[FlaggedEvent] = Field(default_factory=list)
     keyframes: list[KeyframeRef] = Field(default_factory=list)
     frames: list[PoseFrame] = Field(default_factory=list)
+    video_url: Optional[str] = None
+    skeleton_video_url: Optional[str] = None
 
 
 class Observation(BaseModel):

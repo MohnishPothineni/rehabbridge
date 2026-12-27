@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import type { FlaggedEvent, PoseFrame, PoseMetrics, ProtocolId } from "@/lib/types";
 
 interface AngleTraceChartProps {
@@ -48,11 +49,35 @@ export function AngleTraceChart({
     .map((f, i) => `${i === 0 ? "M" : "L"} ${xOf(f.t).toFixed(1)} ${yOf(f.angles_deg[rightKey] ?? 0).toFixed(1)}`)
     .join(" ");
 
-  const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * W;
+  const isDraggingRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
+
+  const seekFromClientX = (svgEl: SVGSVGElement, clientX: number) => {
+    const rect = svgEl.getBoundingClientRect();
+    const relX = ((clientX - rect.left) / rect.width) * W;
     const clamped = Math.max(0, Math.min(1, (relX - PAD_L) / plotW));
-    onSeek(Math.round(clamped * dur * 10) / 10);
+    onSeek(Math.round(clamped * dur * 100) / 100);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    isDraggingRef.current = true;
+    setDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    seekFromClientX(e.currentTarget, e.clientX);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!isDraggingRef.current) return;
+    seekFromClientX(e.currentTarget, e.clientX);
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
   };
 
   const yBandTop = yOf(metrics.target_band_max_deg);
@@ -84,11 +109,17 @@ export function AngleTraceChart({
       </div>
 
       <svg
+        data-testid="angle-trace-svg"
         viewBox={`0 0 ${W} ${H}`}
-        onClick={handleClick}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         role="img"
-        aria-label="Interactive joint angle chart over time. Click anywhere to seek."
-        className="block h-[170px] w-full cursor-pointer rounded-[3px] border bg-[var(--plate-bg)]"
+        aria-label="Interactive joint angle chart over time. Click or drag anywhere to seek."
+        className={`block h-[170px] w-full touch-none select-none rounded-[3px] border bg-[var(--plate-bg)] ${
+          dragging ? "cursor-grabbing" : "cursor-ew-resize"
+        }`}
         style={{ borderColor: "var(--rule-hairline)" }}
       >
         <rect
@@ -140,23 +171,38 @@ export function AngleTraceChart({
           );
         })}
 
-        {flaggedEvents.map((ev) => (
-          <line
-            key={ev.code}
-            x1={xOf(ev.timestamp_sec)}
-            y1={PAD_T}
-            x2={xOf(ev.timestamp_sec)}
-            y2={PAD_T + plotH}
-            stroke={ev.severity === "stop" ? "#C91D1D" : "#B45309"}
-            strokeWidth="1.25"
-            strokeDasharray="3 3"
-          />
-        ))}
+        {flaggedEvents.map((ev) => {
+          const stroke = ev.severity === "stop" ? "#C91D1D" : "#B45309";
+          const isNear = Math.abs(ev.timestamp_sec - currentTime) <= 0.35;
+          return (
+            <g key={ev.code}>
+              <line
+                x1={xOf(ev.timestamp_sec)}
+                y1={PAD_T}
+                x2={xOf(ev.timestamp_sec)}
+                y2={PAD_T + plotH}
+                stroke={stroke}
+                strokeWidth="1.25"
+                strokeDasharray="3 3"
+              />
+              <circle
+                cx={xOf(ev.timestamp_sec)}
+                cy={PAD_T}
+                r={isNear ? 4.5 : 3}
+                fill={isNear ? stroke : "#FFFFFF"}
+                stroke={stroke}
+                strokeWidth="1.5"
+              />
+            </g>
+          );
+        })}
 
         <path d={leftPath} fill="none" stroke="#1E5099" strokeWidth="2" />
         <path d={rightPath} fill="none" stroke="#B45309" strokeWidth="2" />
 
         <line
+          data-testid="angle-trace-cursor"
+          data-time={currentTime.toFixed(2)}
           x1={cursorX}
           y1={PAD_T - 4}
           x2={cursorX}

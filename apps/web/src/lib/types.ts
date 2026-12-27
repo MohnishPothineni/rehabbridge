@@ -80,6 +80,8 @@ export interface PoseTelemetry {
   flagged_events: FlaggedEvent[];
   keyframes: KeyframeRef[];
   frames: PoseFrame[];
+  video_url?: string | null;
+  skeleton_video_url?: string | null;
 }
 
 export interface Observation {

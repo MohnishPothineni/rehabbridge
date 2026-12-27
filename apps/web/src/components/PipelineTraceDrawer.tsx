@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import type { PipelineTrace } from "@/lib/types";
 
@@ -17,8 +17,11 @@ export function PipelineTraceDrawer({
   trace,
   dataSource,
 }: PipelineTraceDrawerProps) {
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
+    closeBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -50,6 +53,7 @@ export function PipelineTraceDrawer({
             </p>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close Pipeline Trace"

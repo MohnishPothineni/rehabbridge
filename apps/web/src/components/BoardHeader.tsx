@@ -26,6 +26,7 @@ interface BoardHeaderProps {
   stopTriggered?: boolean;
   onOpenTrace?: () => void;
   traceOpen?: boolean;
+  traceButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 export function BoardHeader({
@@ -33,6 +34,7 @@ export function BoardHeader({
   stopTriggered = false,
   onOpenTrace,
   traceOpen = false,
+  traceButtonRef,
 }: BoardHeaderProps) {
   const { largeText, toggleLargeText, language, setLanguage } = useAccessibility();
 
@@ -127,10 +129,11 @@ export function BoardHeader({
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {onOpenTrace && (
             <button
+              ref={traceButtonRef}
               type="button"
               onClick={onOpenTrace}
               aria-expanded={traceOpen}
-              className="font-mono-tabular min-h-[40px] cursor-pointer whitespace-nowrap rounded-[3px] border px-2 text-[0.78rem] font-medium transition-colors duration-150 sm:px-3"
+              className="font-mono-tabular min-h-[44px] cursor-pointer whitespace-nowrap rounded-[3px] border px-2 text-[0.78rem] font-medium transition-colors duration-150 sm:px-3"
               style={{
                 borderColor: traceOpen ? "var(--status-active)" : "var(--rule-strong)",
                 backgroundColor: traceOpen ? "var(--status-active)" : "var(--plate-bg)",
@@ -146,7 +149,7 @@ export function BoardHeader({
             type="button"
             onClick={toggleLargeText}
             aria-pressed={largeText}
-            className="min-h-[40px] cursor-pointer whitespace-nowrap rounded-[3px] border px-2 text-[0.78rem] font-bold transition-colors duration-150 sm:px-2.5 sm:text-[0.8rem]"
+            className="min-h-[44px] cursor-pointer whitespace-nowrap rounded-[3px] border px-2 text-[0.78rem] font-bold transition-colors duration-150 sm:px-2.5 sm:text-[0.8rem]"
             style={{
               borderColor: largeText ? "var(--status-active)" : "var(--rule-hairline)",
               backgroundColor: largeText ? "var(--status-active-tint)" : "var(--plate-bg)",
@@ -158,7 +161,7 @@ export function BoardHeader({
             <span className="hidden sm:inline">A+ Text</span>
           </button>
 
-          <label className="relative flex min-h-[40px] items-center rounded-[3px] border border-[var(--rule-hairline)] bg-[var(--plate-bg)] px-1.5 sm:px-2">
+          <label className="relative flex min-h-[44px] items-center rounded-[3px] border border-[var(--rule-hairline)] bg-[var(--plate-bg)] px-1.5 sm:px-2">
             <Globe className="mr-1 hidden h-3.5 w-3.5 text-[var(--ink-muted)] sm:inline" strokeWidth={1.75} />
             <span className="sr-only">Language</span>
             <select
