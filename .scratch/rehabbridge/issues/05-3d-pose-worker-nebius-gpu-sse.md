@@ -4,10 +4,10 @@
 
 **Blocked by:** 04: Nebius Object Storage Upload, 24h TTL & One-Click Privacy Purge
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Deterministic unit tests verify 3D knee flexion angles, valgus proxy normalization, Savitzky-Golay smoothing, rep-peak detection, and `< 0.65` confidence refusal on synthetic coordinates.
-- [ ] Worker transcodes uploaded clips to H.264 `yuv420p` `+faststart` MP4 for browser playback and extracts 6–10 resized clinical keyframes plus optional skeleton-only MP4.
-- [ ] GitHub Actions workflow builds and pushes the GPU worker image to `ghcr.io/mohnishpothineni/rehabbridge-pose-gpu` without requiring local Docker.
-- [ ] Compute adapter runs identically behind `nebius_serverless`, `local_gpu`, and `local_cpu` returning matching `PoseTelemetry` JSON.
-- [ ] `nebius_job_id` and timestamped stage events persist in the DB and replay cleanly on SSE reconnect after a page refresh.
+- [x] Deterministic unit tests verify 3D knee flexion angles, valgus proxy normalization, Savitzky-Golay smoothing, rep-peak detection, and `< 0.65` confidence refusal on synthetic coordinates.
+- [x] Worker transcodes uploaded clips to H.264 `yuv420p` `+faststart` MP4 for browser playback and extracts 6–10 resized clinical keyframes plus optional skeleton-only MP4.
+- [x] GitHub Actions workflow builds and pushes the GPU worker image to `ghcr.io/mohnishpothineni/rehabbridge-pose-gpu` without requiring local Docker.
+- [x] Compute adapter runs identically behind `nebius_serverless`, `local_gpu`, and `local_cpu` returning matching `PoseTelemetry` JSON.
+- [x] `nebius_job_id` and timestamped stage events persist in the DB and replay cleanly on SSE reconnect after a page refresh.

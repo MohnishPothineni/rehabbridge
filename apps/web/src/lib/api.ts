@@ -123,3 +123,26 @@ export async function deleteSession(sessionId: string): Promise<DeleteSessionRes
   }
   return (await res.json()) as DeleteSessionResponse;
 }
+
+export async function startSessionAnalysis(
+  sessionId: string,
+): Promise<{ session_id: string; status: string }> {
+  const res = await fetch(`${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/analyze`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    let message = `Analysis failed to start (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as { session_id: string; status: string };
+}
+
+export function getSessionEventsUrl(sessionId: string): string {
+  return `${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/events`;
+}

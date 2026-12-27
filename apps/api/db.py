@@ -23,7 +23,7 @@ class SessionStore:
         self._init_schema()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=10.0)
         conn.row_factory = sqlite3.Row
         return conn
 
@@ -103,6 +103,53 @@ class SessionStore:
         if row is None:
             return []
         return json.loads(row["stage_events_json"])
+
+    def get_session_meta(self, session_id: str) -> dict[str, Any] | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT status, nebius_job_id, detail_json, stage_events_json
+                FROM sessions WHERE id = ?
+                """,
+                (session_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "status": str(row["status"]),
+            "nebius_job_id": row["nebius_job_id"],
+            "detail": SessionDetail.model_validate_json(row["detail_json"]),
+            "stage_events": json.loads(row["stage_events_json"]),
+        }
+
+    def append_stage_event(
+        self,
+        session_id: str,
+        event: dict[str, Any],
+        status: str | None = None,
+        nebius_job_id: str | None = None,
+    ) -> None:
+        now = utc_now_iso()
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT status, nebius_job_id, stage_events_json FROM sessions WHERE id = ?",
+                (session_id,),
+            ).fetchone()
+            if row is None:
+                return
+            events = json.loads(row["stage_events_json"])
+            events.append(event)
+            next_status = status if status is not None else str(row["status"])
+            next_job_id = nebius_job_id or row["nebius_job_id"]
+            conn.execute(
+                """
+                UPDATE sessions
+                SET status = ?, nebius_job_id = ?, stage_events_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (next_status, next_job_id, json.dumps(events), now, session_id),
+            )
+            conn.commit()
 
     def delete_session(self, session_id: str) -> bool:
         with self._connect() as conn:

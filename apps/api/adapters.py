@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
+from compute import ComputeJobResult, build_default_compute_adapter
 from schemas import ClinicalCitation, ProtocolId
 from storage import build_default_storage_adapter
 
@@ -10,10 +11,18 @@ from storage import build_default_storage_adapter
 class StorageAdapter(Protocol):
     def presign_upload(self, session_id: str, content_type: str, size_bytes: int) -> dict[str, Any]: ...
     def delete_session_prefix(self, session_id: str) -> int: ...
+    def presign_download(self, raw_key: str) -> str: ...
+    def read_json(self, raw_key: str) -> dict[str, Any]: ...
+    def object_exists(self, raw_key: str) -> bool: ...
 
 
 class ComputeAdapter(Protocol):
-    def submit_job(self, session_id: str, protocol_id: ProtocolId) -> str: ...
+    def run_analysis(
+        self,
+        session_id: str,
+        protocol_id: ProtocolId,
+        on_stage: Callable[[dict[str, Any]], None] | None = None,
+    ) -> ComputeJobResult: ...
 
 
 class TokenFactoryAdapter(Protocol):
@@ -37,8 +46,13 @@ class DefaultStorageAdapter:
 
 
 class DefaultComputeAdapter:
-    def submit_job(self, session_id: str, protocol_id: ProtocolId) -> str:
-        raise NotImplementedError("Live Nebius Serverless GPU compute is configured in Ticket 05.")
+    def run_analysis(
+        self,
+        session_id: str,
+        protocol_id: ProtocolId,
+        on_stage: Callable[[dict[str, Any]], None] | None = None,
+    ) -> ComputeJobResult:
+        raise NotImplementedError("Compute backend is configured in compute.py.")
 
 
 class DefaultTokenFactoryAdapter:
@@ -98,9 +112,10 @@ class ExternalAdapters:
 
     @classmethod
     def default(cls) -> ExternalAdapters:
+        storage = build_default_storage_adapter()
         return cls(
-            storage=build_default_storage_adapter(),
-            compute=DefaultComputeAdapter(),
+            storage=storage,
+            compute=build_default_compute_adapter(storage),
             token_factory=DefaultTokenFactoryAdapter(),
             tavily=DefaultTavilyAdapter(),
             composio=DefaultComposioAdapter(),

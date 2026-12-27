@@ -21,7 +21,14 @@ import { AngleTraceChart } from "./AngleTraceChart";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
-import { deleteSession, requestUploadUrl, uploadClipToPresignedUrl } from "@/lib/api";
+import {
+  deleteSession,
+  fetchSessionDetail,
+  getSessionEventsUrl,
+  requestUploadUrl,
+  startSessionAnalysis,
+  uploadClipToPresignedUrl,
+} from "@/lib/api";
 import { getAdjacentEventTime, interpolatePoseFrame } from "@/lib/pose-interpolation";
 import type { DeleteSessionResponse, PipelineTrace, SessionDetail } from "@/lib/types";
 
@@ -49,10 +56,19 @@ interface SessionStudioProps {
 
 type DossierTab = "summary" | "evidence" | "care";
 
-export function SessionStudio({ session, dataSource }: SessionStudioProps) {
+interface StageEventItem {
+  stage: string;
+  status: string;
+  detail?: string;
+  nebius_job_id?: string;
+  ts?: string;
+}
+
+export function SessionStudio({ session: initialSession, dataSource }: SessionStudioProps) {
   const { language } = useAccessibility();
+  const [session, setSession] = useState<SessionDetail>(initialSession);
   const [traceOpen, setTraceOpen] = useState(false);
-  const [traceState, setTraceState] = useState<PipelineTrace>(session.trace);
+  const [traceState, setTraceState] = useState<PipelineTrace>(initialSession.trace);
   const [tab, setTab] = useState<DossierTab>("summary");
   const [careMode, setCareMode] = useState<"demo_workspace" | "user_oauth">("demo_workspace");
 
@@ -68,6 +84,19 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
     expiresAt: string;
     bucket: string;
   } | null>(null);
+
+  // Live SSE analysis state
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisEvents, setAnalysisEvents] = useState<StageEventItem[]>([]);
+  const [analysisJobId, setAnalysisJobId] = useState<string | null>(null);
+  const eventSourceRef = useRef<EventSource | null>(null);
+
+  useEffect(() => {
+    return () => {
+      eventSourceRef.current?.close();
+    };
+  }, []);
 
   // One-click privacy purge state
   const [deleting, setDeleting] = useState(false);
@@ -143,8 +172,69 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
     }
   };
 
+  const handleStartAnalysis = async () => {
+    if (analyzing) return;
+    setAnalysisError(null);
+    setAnalysisEvents([]);
+    setAnalysisJobId(null);
+    setAnalyzing(true);
+    eventSourceRef.current?.close();
+
+    try {
+      await startSessionAnalysis(session.id);
+      const es = new EventSource(getSessionEventsUrl(session.id));
+      eventSourceRef.current = es;
+
+      es.addEventListener("stage", async (evt: MessageEvent) => {
+        try {
+          const parsed = JSON.parse(evt.data) as StageEventItem;
+          if (parsed.nebius_job_id) {
+            setAnalysisJobId(parsed.nebius_job_id);
+          }
+          setAnalysisEvents((prev) => [...prev, parsed]);
+
+          if (parsed.stage === "complete") {
+            es.close();
+            eventSourceRef.current = null;
+            const fetched = await fetchSessionDetail(session.id);
+            if (fetched.session) {
+              setSession(fetched.session);
+              setTraceState(fetched.session.trace);
+              const nextTime =
+                fetched.session.telemetry.metrics.rep_peaks_sec[1] ??
+                fetched.session.telemetry.metrics.rep_peaks_sec[0] ??
+                fetched.session.telemetry.flagged_events[0]?.timestamp_sec ??
+                0;
+              currentTimeRef.current = nextTime;
+              setCurrentTime(nextTime);
+            }
+            setAnalyzing(false);
+          } else if (parsed.stage === "error") {
+            es.close();
+            eventSourceRef.current = null;
+            setAnalysisError(parsed.detail || "Pose analysis failed.");
+            setAnalyzing(false);
+          }
+        } catch {
+          // Ignore malformed keepalive frames.
+        }
+      });
+
+      es.onerror = () => {
+        // EventSource auto-reconnects on transient hiccups using Last-Event-ID.
+      };
+    } catch (err) {
+      setAnalysisError(
+        err instanceof Error ? err.message : "Unable to start 3D pose analysis.",
+      );
+      setAnalyzing(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (session.is_reference_case || deleting) return;
+    eventSourceRef.current?.close();
+    eventSourceRef.current = null;
     setDeleteError(null);
     setDeleting(true);
     try {
@@ -161,7 +251,12 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
   const duration = session.telemetry.duration_sec;
   const videoUrl = session.telemetry.video_url ?? null;
   const isStop = session.assessment.red_flag_override;
-  const isAwaitingUpload = !isStop && frames.length === 0;
+  const isLowConfidence =
+    !isStop &&
+    !session.telemetry.quality.framing_ok &&
+    frames.length === 0 &&
+    session.telemetry.backend !== "awaiting_upload";
+  const isAwaitingUpload = !isStop && !isLowConfidence && frames.length === 0;
 
   const initialTime =
     session.telemetry.metrics.rep_peaks_sec[1] ??
@@ -331,7 +426,7 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
   return (
     <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">
       <BoardHeader
-        activeStation={isStop ? 1 : isAwaitingUpload ? 2 : 4}
+        activeStation={isStop ? 1 : analyzing ? 3 : isAwaitingUpload ? 2 : 4}
         stopTriggered={isStop}
         onOpenTrace={() => setTraceOpen(true)}
         traceOpen={traceOpen}
@@ -412,6 +507,34 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                     </li>
                   ))}
                 </ul>
+              </div>
+            ) : isLowConfidence ? (
+              <div
+                data-testid="low-confidence-card"
+                role="alert"
+                className="rounded-[4px] border-[1.5px] p-8"
+                style={{
+                  borderColor: "var(--status-drift)",
+                  backgroundColor: "var(--status-drift-tint)",
+                  color: "var(--status-drift-ink)",
+                }}
+              >
+                <p className="font-mono-tabular inline-block rounded-[2px] border border-[var(--status-drift)] bg-[var(--plate-bg)] px-2.5 py-0.5 text-[0.75rem] font-semibold">
+                  RETAKE REQUIRED · CONF {session.telemetry.quality.mean_confidence.toFixed(2)}
+                </p>
+                <h2 className="font-display mt-4 text-[1.65rem] font-bold leading-tight text-[var(--ink-primary)]">
+                  Unable to measure joint angles reliably
+                </h2>
+                <p className="mt-2.5 max-w-[56ch] text-[0.95rem] leading-relaxed text-[var(--ink-primary)]">
+                  {session.telemetry.quality.warnings[0] ??
+                    "Mean keypoint confidence fell below 0.65. Retake in bright lighting with your full body visible rather than relying on noisy angles."}
+                </p>
+                <Link
+                  href="/"
+                  className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
+                >
+                  Start a new retake
+                </Link>
               </div>
             ) : isAwaitingUpload ? (
               <div
@@ -499,15 +622,72 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      disabled={!selectedFile || uploading}
-                      onClick={handleUpload}
-                      className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                  {(analyzing || analysisEvents.length > 0) && (
+                    <div
+                      data-testid="analysis-progress"
+                      role="status"
+                      className="rounded-[3px] border-[1.5px] bg-[var(--board-bg)] p-4"
+                      style={{ borderColor: "var(--status-active)" }}
                     >
-                      {uploading ? "Uploading clip..." : "Upload movement clip"}
-                    </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono-tabular text-[0.75rem] font-semibold uppercase tracking-[0.04em] text-[var(--status-active)]">
+                          03 3D Pose · Live Progress
+                        </span>
+                        {analysisJobId && (
+                          <span className="font-mono-tabular text-[0.75rem] text-[var(--ink-muted)]">
+                            {analysisJobId}
+                          </span>
+                        )}
+                      </div>
+                      <ol className="font-mono-tabular mt-2.5 space-y-1.5 text-[0.78rem] text-[var(--ink-primary)]">
+                        {analysisEvents.map((ev, idx) => (
+                          <li key={`${ev.stage}-${ev.status}-${idx}`} className="flex flex-wrap items-baseline gap-2">
+                            <span className="font-semibold text-[var(--status-active)]">
+                              {ev.status.toUpperCase()}
+                            </span>
+                            <span className="text-[var(--ink-muted)]">
+                              {ev.detail || ev.stage}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
+
+                  {analysisError && (
+                    <div
+                      role="alert"
+                      className="rounded-[3px] border-[1.5px] p-3.5 text-[0.88rem] font-bold"
+                      style={{
+                        borderColor: "var(--status-stop)",
+                        backgroundColor: "var(--status-stop-tint)",
+                        color: "var(--status-stop-ink)",
+                      }}
+                    >
+                      {analysisError}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    {!uploadedClip ? (
+                      <button
+                        type="button"
+                        disabled={!selectedFile || uploading}
+                        onClick={handleUpload}
+                        className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {uploading ? "Uploading clip..." : "Upload movement clip"}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={analyzing}
+                        onClick={handleStartAnalysis}
+                        className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        {analyzing ? "Analyzing 3D pose..." : "Run 3D pose analysis"}
+                      </button>
+                    )}
                     <Link
                       href="/session/case-a-knee-valgus"
                       className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
@@ -790,6 +970,34 @@ export function SessionStudio({ session, dataSource }: SessionStudioProps) {
                     ))}
                   </ul>
                 </div>
+              </div>
+            ) : isLowConfidence ? (
+              <div
+                data-testid="low-confidence-card"
+                role="alert"
+                className="rounded-[4px] border-[1.5px] p-8"
+                style={{
+                  borderColor: "var(--status-drift)",
+                  backgroundColor: "var(--status-drift-tint)",
+                  color: "var(--status-drift-ink)",
+                }}
+              >
+                <p className="font-mono-tabular inline-block rounded-[2px] border border-[var(--status-drift)] bg-[var(--plate-bg)] px-2.5 py-0.5 text-[0.75rem] font-semibold">
+                  RETAKE REQUIRED · CONF {session.telemetry.quality.mean_confidence.toFixed(2)}
+                </p>
+                <h2 className="font-display mt-4 text-[1.65rem] font-bold leading-tight text-[var(--ink-primary)]">
+                  Unable to measure joint angles reliably
+                </h2>
+                <p className="mt-2.5 max-w-[56ch] text-[0.95rem] leading-relaxed text-[var(--ink-primary)]">
+                  {session.telemetry.quality.warnings[0] ??
+                    "Mean keypoint confidence fell below 0.65. Retake in bright lighting with your full body visible rather than relying on noisy angles."}
+                </p>
+                <Link
+                  href="/"
+                  className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white no-underline hover:bg-[var(--status-active-hover)]"
+                >
+                  Start a new retake
+                </Link>
               </div>
             ) : isAwaitingUpload ? (
               <div

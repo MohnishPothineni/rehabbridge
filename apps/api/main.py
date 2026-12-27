@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 import secrets
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse
 
 from adapters import ExternalAdapters
 from cases_data import REFERENCE_CASES, list_case_summaries
@@ -16,6 +20,8 @@ from safety_gate import (
     evaluate_red_flags,
 )
 from schemas import (
+    ClinicalAssessment,
+    ComputeTrace,
     DeleteSessionResponse,
     RedFlagIntake,
     ReferenceCaseSummary,
@@ -267,6 +273,253 @@ def create_app(
             "raw_key": f"sessions/{session_id}/{filename}",
             "size_bytes": len(body),
         }
+
+    @api.get("/api/local-storage/{session_id}/{rel_path:path}")
+    def get_local_storage(session_id: str, rel_path: str) -> FileResponse:
+        if not isinstance(ports.storage, LocalDiskStorageAdapter):
+            raise HTTPException(status_code=404, detail="Local disk storage endpoint is inactive.")
+        raw_key = f"sessions/{session_id}/{rel_path}"
+        try:
+            target = ports.storage.resolve_safe_path(raw_key)
+        except ValueError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail="Stored object not found.")
+        return FileResponse(path=str(target))
+
+    def _resolve_download_url(raw_key: str, base_url: str) -> str:
+        url = ports.storage.presign_download(raw_key)
+        if url.startswith("/"):
+            return f"{base_url}{url}"
+        return url
+
+    def _run_analysis_job(session_id: str, base_url: str) -> None:
+        meta = store.get_session_meta(session_id)
+        if meta is None:
+            return
+        detail: SessionDetail = meta["detail"]
+        protocol_id = detail.intake.protocol_id
+
+        def on_stage(event: dict[str, object]) -> None:
+            job_id = str(event["nebius_job_id"]) if event.get("nebius_job_id") else None
+            stage = str(event.get("stage") or "gpu_running")
+            store.append_stage_event(
+                session_id,
+                dict(event),
+                status=stage,
+                nebius_job_id=job_id,
+            )
+
+        try:
+            result = ports.compute.run_analysis(
+                session_id=session_id,
+                protocol_id=protocol_id,
+                on_stage=on_stage,
+            )
+            telemetry = result.telemetry
+            playback_key = f"sessions/{session_id}/playback.mp4"
+            skeleton_key = f"sessions/{session_id}/skeleton.mp4"
+            video_url = (
+                _resolve_download_url(playback_key, base_url)
+                if ports.storage.object_exists(playback_key)
+                else None
+            )
+            skeleton_url = (
+                _resolve_download_url(skeleton_key, base_url)
+                if ports.storage.object_exists(skeleton_key)
+                else None
+            )
+            telemetry = telemetry.model_copy(
+                update={
+                    "video_url": video_url,
+                    "skeleton_video_url": skeleton_url,
+                }
+            )
+
+            if not telemetry.quality.framing_ok:
+                warning = (
+                    telemetry.quality.warnings[0]
+                    if telemetry.quality.warnings
+                    else "Mean keypoint confidence fell below 0.65. Please retake your clip."
+                )
+                assessment = ClinicalAssessment(
+                    safety_status="caution",
+                    red_flag_override=False,
+                    triggered_flags=[],
+                    headline="Retake needed — pose confidence fell below 0.65.",
+                    plain_language_summary=warning,
+                    translations={"en": warning},
+                    observations=[],
+                    environment_hazards=[],
+                    drills=[],
+                    citations=[],
+                    clinician_questions=[],
+                )
+            else:
+                m = telemetry.metrics
+                has_flags = len(telemetry.flagged_events) > 0
+                summary = (
+                    f"Measured {m.left_label.lower()} {m.left_peak_rom_deg:.1f}° and "
+                    f"{m.right_label.lower()} {m.right_peak_rom_deg:.1f}° "
+                    f"(Δ {m.asymmetry_delta_deg:.1f}° asymmetry, ±{telemetry.quality.estimated_error_deg:.0f}° optical estimate) "
+                    f"across {m.rep_count} detected rep(s)."
+                )
+                headline = (
+                    f"Right/left knee delta {m.asymmetry_delta_deg:.1f}° — movement review ready."
+                    if has_flags
+                    else f"Balanced flexion range (Δ {m.asymmetry_delta_deg:.1f}°) — review ready."
+                )
+                assessment = ClinicalAssessment(
+                    safety_status="caution" if has_flags else "cleared",
+                    red_flag_override=False,
+                    triggered_flags=[],
+                    headline=headline,
+                    plain_language_summary=summary,
+                    translations={"en": summary},
+                    observations=[],
+                    environment_hazards=[],
+                    drills=[],
+                    citations=[],
+                    clinician_questions=[],
+                )
+
+            updated_trace = detail.trace.model_copy(
+                update={
+                    "total_ms": result.provision_ms + result.run_ms,
+                    "compute": ComputeTrace(
+                        backend=result.backend,
+                        job_id=result.job_id,
+                        preset=result.preset,
+                        provision_ms=result.provision_ms,
+                        run_ms=result.run_ms,
+                        est_cost_usd=result.est_cost_usd,
+                    ),
+                }
+            )
+            latest_meta = store.get_session_meta(session_id)
+            if latest_meta is None:
+                return
+            updated_detail = detail.model_copy(
+                update={
+                    "case_code": "LIVE",
+                    "title": f"Analyzed session — {detail.protocol_name}",
+                    "telemetry": telemetry,
+                    "assessment": assessment,
+                    "trace": updated_trace,
+                }
+            )
+            events = list(latest_meta["stage_events"])
+            events.append(
+                {
+                    "stage": "complete",
+                    "status": "complete",
+                    "detail": f"Pose analysis complete ({result.job_id})",
+                    "nebius_job_id": result.job_id,
+                    "ts": utc_now_iso(),
+                }
+            )
+            store.save_session(
+                detail=updated_detail,
+                status="complete",
+                stage_events=events,
+                nebius_job_id=result.job_id,
+            )
+        except Exception as exc:
+            store.append_stage_event(
+                session_id,
+                {
+                    "stage": "error",
+                    "status": "error",
+                    "detail": str(exc),
+                    "ts": utc_now_iso(),
+                },
+                status="error",
+            )
+
+    @api.post("/api/sessions/{session_id}/analyze", status_code=202)
+    def analyze_session(session_id: str, request: Request) -> dict[str, str]:
+        if session_id in REFERENCE_CASES:
+            raise HTTPException(
+                status_code=403,
+                detail="Protected reference cases are read-only.",
+            )
+        meta = store.get_session_meta(session_id)
+        if meta is None:
+            raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+        detail: SessionDetail = meta["detail"]
+        if detail.assessment.red_flag_override:
+            raise HTTPException(
+                status_code=409,
+                detail="Analysis blocked: session halted by deterministic red-flag safety gate.",
+            )
+
+        store.append_stage_event(
+            session_id,
+            {
+                "stage": "analysis_queued",
+                "status": "queued",
+                "detail": "Analysis job queued",
+                "ts": utc_now_iso(),
+            },
+            status="queued",
+        )
+        base_url = str(request.base_url).rstrip("/")
+        worker_thread = threading.Thread(
+            target=_run_analysis_job,
+            args=(session_id, base_url),
+            daemon=True,
+        )
+        worker_thread.start()
+        return {"session_id": session_id, "status": "queued"}
+
+    @api.get("/api/sessions/{session_id}/events")
+    async def stream_session_events(session_id: str, request: Request) -> StreamingResponse:
+        if session_id in REFERENCE_CASES:
+            async def ref_stream():
+                payload = json.dumps({"stage": "complete", "status": "complete", "detail": "Reference case ready"})
+                yield f"id: 0\nevent: stage\ndata: {payload}\n\n"
+
+            return StreamingResponse(
+                ref_stream(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+
+        if store.get_session_meta(session_id) is None:
+            raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
+
+        last_event_id_raw = request.headers.get("last-event-id", "").strip()
+        cursor = 0
+        if last_event_id_raw.isdigit():
+            cursor = int(last_event_id_raw) + 1
+
+        async def event_stream():
+            nonlocal cursor
+            terminal_states = {"complete", "error", "halted_red_flag"}
+            max_ticks = 2400  # ~360s safety bound
+            for _ in range(max_ticks):
+                meta = store.get_session_meta(session_id)
+                if meta is None:
+                    return
+                events = meta["stage_events"]
+                while cursor < len(events):
+                    ev = events[cursor]
+                    yield f"id: {cursor}\nevent: stage\ndata: {json.dumps(ev)}\n\n"
+                    ev_stage = str(ev.get("stage") or "")
+                    cursor += 1
+                    if ev_stage in ("complete", "error"):
+                        return
+                if meta["status"] in terminal_states and cursor >= len(events):
+                    return
+                if await request.is_disconnected():
+                    return
+                await asyncio.sleep(0.15)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @api.delete("/api/sessions/{session_id}", response_model=DeleteSessionResponse)
     def delete_session(session_id: str) -> DeleteSessionResponse:

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -175,6 +176,30 @@ class NebiusS3StorageAdapter:
 
         return deleted_count
 
+    def presign_download(self, raw_key: str) -> str:
+        if ".." in raw_key.split("/"):
+            raise ValueError(f"Unsafe storage key '{raw_key}'.")
+        return self.client.generate_presigned_url(
+            ClientMethod="get_object",
+            Params={"Bucket": self.bucket, "Key": raw_key},
+            ExpiresIn=self.presign_ttl_sec,
+            HttpMethod="GET",
+        )
+
+    def read_json(self, raw_key: str) -> dict[str, Any]:
+        if ".." in raw_key.split("/"):
+            raise ValueError(f"Unsafe storage key '{raw_key}'.")
+        resp = self.client.get_object(Bucket=self.bucket, Key=raw_key)
+        raw_bytes = resp["Body"].read()
+        return json.loads(raw_bytes.decode("utf-8"))
+
+    def object_exists(self, raw_key: str) -> bool:
+        try:
+            self.client.head_object(Bucket=self.bucket, Key=raw_key)
+            return True
+        except Exception:
+            return False
+
 
 class LocalDiskStorageAdapter:
     """Zero-cloud fallback storing session clips under apps/api/.local_storage."""
@@ -281,6 +306,36 @@ class LocalDiskStorageAdapter:
         count = len(files)
         shutil.rmtree(folder)
         return count
+
+    def presign_download(self, raw_key: str) -> str:
+        parts = raw_key.replace("\\", "/").split("/")
+        if len(parts) < 3 or parts[0] != "sessions" or ".." in parts:
+            raise ValueError(f"Unsafe local storage key '{raw_key}'.")
+        session_id = parts[1]
+        validate_session_prefix(session_id)
+        rel_path = "/".join(parts[2:])
+        return f"/api/local-storage/{session_id}/{rel_path}"
+
+    def resolve_safe_path(self, raw_key: str) -> Path:
+        parts = raw_key.replace("\\", "/").split("/")
+        if len(parts) < 3 or parts[0] != "sessions" or ".." in parts:
+            raise ValueError(f"Unsafe local storage key '{raw_key}'.")
+        validate_session_prefix(parts[1])
+        target = (self.base_dir / Path(*parts)).resolve()
+        sessions_root = (self.base_dir / "sessions").resolve()
+        if sessions_root not in target.parents:
+            raise ValueError(f"Storage path escapes sessions root: '{raw_key}'.")
+        return target
+
+    def read_json(self, raw_key: str) -> dict[str, Any]:
+        target = self.resolve_safe_path(raw_key)
+        return json.loads(target.read_text(encoding="utf-8"))
+
+    def object_exists(self, raw_key: str) -> bool:
+        try:
+            return self.resolve_safe_path(raw_key).is_file()
+        except ValueError:
+            return False
 
 
 def build_default_storage_adapter() -> NebiusS3StorageAdapter | LocalDiskStorageAdapter:
