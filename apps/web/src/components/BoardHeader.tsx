@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { Activity, Globe } from "lucide-react";
 import { useAccessibility } from "./AccessibilityProvider";
+import { getUiStrings } from "@/lib/i18n";
 import type { LanguageCode } from "@/lib/types";
 
-const STATIONS = [
-  { id: 1, code: "01", label: "Safety" },
-  { id: 2, code: "02", label: "Video" },
-  { id: 3, code: "03", label: "3D Pose" },
-  { id: 4, code: "04", label: "Review" },
-  { id: 5, code: "05", label: "Care" },
+const STATION_IDS = [
+  { id: 1, code: "01" },
+  { id: 2, code: "02" },
+  { id: 3, code: "03" },
+  { id: 4, code: "04" },
+  { id: 5, code: "05" },
 ] as const;
 
 const LANGUAGES: { code: LanguageCode; label: string }[] = [
@@ -37,10 +38,12 @@ export function BoardHeader({
   traceButtonRef,
 }: BoardHeaderProps) {
   const { largeText, toggleLargeText, language, setLanguage } = useAccessibility();
+  const t = getUiStrings(language);
+  const STATIONS = STATION_IDS.map((s, idx) => ({ ...s, label: t.stations[idx] }));
 
   return (
     <header
-      className="sticky top-0 z-30 border-b-[1.5px] bg-[var(--board-bg)]"
+      className="no-print sticky top-0 z-30 border-b-[1.5px] bg-[var(--board-bg)]"
       style={{ borderColor: "var(--rule-strong)" }}
     >
       <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">

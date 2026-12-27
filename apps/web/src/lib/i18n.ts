@@ -1,0 +1,800 @@
+import type { LanguageCode } from "./types";
+
+export interface UiStrings {
+  stations: [string, string, string, string, string];
+  home: {
+    heroTitle: string;
+    heroLead: string;
+    inspectCaseA: string;
+    safetyCheckCta: string;
+    colBay: string;
+    colProtocol: string;
+    colAction: string;
+    openCaseA: string;
+    openCaseB: string;
+    startScreen: string;
+    previewHeading: string;
+    leftKnee: string;
+    rightKnee: string;
+    opticalBand: string;
+    intakeHeading: string;
+    intakeIntro: string;
+    protocolLabel: string;
+    ageBandLabel: string;
+    ageBandHint: string;
+    flagPop: string;
+    flagNerve: string;
+    flagCalf: string;
+    flagPostOp: string;
+    flagDizziness: string;
+    painLevel: string;
+    painNone: string;
+    painStopThreshold: string;
+    painSevere: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    consentLabel: string;
+    stopHeadline: string;
+    stopEmergency: string;
+    stopSampleLink: string;
+    submitting: string;
+    openReferralDossier: string;
+    beginScreening: string;
+    referenceCasesHeading: string;
+    referenceCasesIntro: string;
+    privacyTitle: string;
+    privacyBody: string;
+    footerDisclaimer: string;
+  };
+  guide: {
+    heading: string;
+    pauseDemo: string;
+    playDemo: string;
+    cameraFloorHeading: string;
+    recordingTipsHeading: string;
+    recordingTips: [string, string, string];
+    unsureHeading: string;
+    check24h: string;
+  };
+  studio: {
+    backToBoard: string;
+    statusStop: string;
+    statusCaution: string;
+    statusCleared: string;
+    copyLink: string;
+    copiedLink: string;
+    printPdf: string;
+    saveLinkBanner: string;
+    tabSummary: string;
+    tabEvidence: string;
+    tabCare: string;
+    stopPanelTitle: string;
+    stopPanelBody: string;
+    emergencyNowHeading: string;
+    emergencySigns: [string, string, string];
+    clinicExamLead: string;
+    clinicExamBody: string;
+    referralActionsOnly: string;
+    referralActionsDesc: string;
+    bookEvaluation: string;
+    emailReferralSummary: string;
+    awaitingHeading: string;
+    awaitingSubcopy: string;
+    chooseClip: string;
+    uploadClip: string;
+    uploadingClip: string;
+    runAnalysis: string;
+    analyzingPose: string;
+    inspectCaseASample: string;
+    deleteBtn: string;
+    deletingBtn: string;
+    drillsHeading: string;
+    drillsHint: string;
+    howToDoThis: string;
+    easierVersionLabel: string;
+    skipAskClinicianLabel: string;
+    readIllustratedPrefix: string;
+    painRuleHeading: string;
+    painDuringLabel: string;
+    painNextDayLabel: string;
+    painDuring: string;
+    painNextDay: string;
+    painScaleBack: string;
+    clinicianEmailLabel: string;
+    clinicianEmailPlaceholder: string;
+    skeletonOnlyLabel: string;
+    runAll3Care: string;
+    dispatchingCare: string;
+    scheduleCalendar: string;
+    logNotion: string;
+    emailGmailReport: string;
+    printHandoutTitle: string;
+  };
+}
+
+const EN: UiStrings = {
+  stations: ["Safety", "Video", "3D Pose", "Review", "Care"],
+  home: {
+    heroTitle: "Free movement screening from a short phone video.",
+    heroLead:
+      "Measure joint range of motion, flag home fall hazards, and review exercises cited from NIH, AAOS, and NHS guidelines. No account required. Videos auto-delete in 24 hours.",
+    inspectCaseA: "Inspect Case A",
+    safetyCheckCta: "Safety check",
+    colBay: "Bay",
+    colProtocol: "Movement Protocol",
+    colAction: "Action",
+    openCaseA: "Open Case A",
+    openCaseB: "Open Case B",
+    startScreen: "Start screen",
+    previewHeading: "Live calibration preview",
+    leftKnee: "Left knee",
+    rightKnee: "Right knee",
+    opticalBand: "Optical band",
+    intakeHeading: "15-second safety check",
+    intakeIntro:
+      "Run before every recording. A code-level safety gate halts exercise drills if any urgent symptom appears—never delegated solely to a language model.",
+    protocolLabel: "Movement protocol",
+    ageBandLabel: "Age band",
+    ageBandHint: "Tailors fall-risk guidance.",
+    flagPop: "Sudden pop, snap, or acute trauma before pain started",
+    flagNerve: "Radiating nerve pain, numbness, tingling, or foot drop",
+    flagCalf: "Sudden calf swelling, redness, or warmth on one side",
+    flagPostOp: "Recent surgery without clinician clearance to exercise",
+    flagDizziness: "Dizziness, fainting, chest pain, or shortness of breath",
+    painLevel: "Pain level today",
+    painNone: "0 · None",
+    painStopThreshold: "7+ · Triggers referral stop",
+    painSevere: "10 · Severe",
+    noteLabel: "Optional movement note",
+    notePlaceholder: "Example: Right knee feels stiff walking downstairs.",
+    consentLabel:
+      "I consent to video processing for movement screening. Uploaded clips auto-delete after 24 hours and can be purged anytime.",
+    stopHeadline: "Pause exercise and consult a licensed clinician.",
+    stopEmergency:
+      "Call emergency services (e.g., 911 or your local emergency number) right away for chest pain, shortness of breath, fainting, groin numbness/bowel-bladder loss, or inability to bear weight.",
+    stopSampleLink: "View sample referral dossier (Case C)",
+    submitting: "Running safety gate...",
+    openReferralDossier: "Open referral dossier",
+    beginScreening: "Begin screening",
+    referenceCasesHeading: "Reference cases",
+    referenceCasesIntro:
+      "Open any pre-built synthetic dossier in under one second to inspect the Digital Goniometer, public-health citations, safety stop screen, and cloud pipeline trace.",
+    privacyTitle: "Privacy by default:",
+    privacyBody:
+      "Raw videos use a 24-hour auto-expiry policy on Nebius Object Storage, one-click deletion removes session records immediately, and clinician exports default to skeleton-only metrics without home backgrounds.",
+    footerDisclaimer: "Screening and educational aid only — not a medical diagnosis.",
+  },
+  guide: {
+    heading: "How to perform & film this screen",
+    pauseDemo: "Pause demo",
+    playDemo: "Play demo",
+    cameraFloorHeading: "Camera & floor setup",
+    recordingTipsHeading: "Recording tips (phone & 30 MB limit)",
+    recordingTips: [
+      "Record at 1080p or 720p with the rear camera (avoids selfie left/right mirroring; 4K .MOV clips exceed 30 MB in ~10 seconds).",
+      "Wear fitted clothing contrasting the wall and face a bright light or window (avoid harsh backlight behind you).",
+      "Prop your phone steady at waist/chest height; on mobile, tapping choose clip lets you record or pick from your gallery.",
+    ],
+    unsureHeading: "Unsure or unsteady?",
+    check24h:
+      "24-hour check: if joint pain or swelling is worse tomorrow, pause and check with a clinician.",
+  },
+  studio: {
+    backToBoard: "Back to triage board",
+    statusStop: "SAFETY STOP",
+    statusCaution: "CAUTION",
+    statusCleared: "CLEARED",
+    copyLink: "Copy link",
+    copiedLink: "Copied",
+    printPdf: "Print / Save PDF",
+    saveLinkBanner:
+      "No account was created—closing this tab loses this private URL. Copy the link or print before leaving (clips auto-delete in 24h).",
+    tabSummary: "Summary",
+    tabEvidence: "Evidence",
+    tabCare: "Care Plan",
+    stopPanelTitle: "Movement recording halted before GPU analysis",
+    stopPanelBody:
+      "The deterministic safety check stopped this session because of acute symptoms. No video was uploaded to Nebius Object Storage, and 0 GPU seconds were billed.",
+    emergencyNowHeading:
+      "Call emergency services right now (e.g., 911 or local emergency number) if you notice:",
+    emergencySigns: [
+      "Chest pain, sudden shortness of breath, fainting, or dizziness—especially with calf swelling",
+      "Loss of bowel or bladder control, or new numbness in the groin or both legs",
+      "Visibly deformed joint, open wound, or sudden inability to bear any weight on the leg",
+    ],
+    clinicExamLead: "Otherwise, arrange a prompt in-person clinic exam:",
+    clinicExamBody: "use the referral actions on the right while keeping exercise paused.",
+    referralActionsOnly: "Clinician referral actions only",
+    referralActionsDesc:
+      "Exercise reminders and workouts are withheld on safety-stop sessions. Only clinician referral and appointment tools remain available.",
+    bookEvaluation: "Book in-person clinician evaluation",
+    emailReferralSummary: "Email red-flag summary to clinician",
+    awaitingHeading: "Safety check cleared — ready for your movement clip",
+    awaitingSubcopy:
+      "Upload a 15–30 second MP4 or MOV clip (up to 30 MB). Files go directly via short-lived signed PUT URL with 24-hour auto-delete expiry.",
+    chooseClip: "Choose MP4 or MOV clip",
+    uploadClip: "Upload movement clip",
+    uploadingClip: "Uploading clip...",
+    runAnalysis: "Run 3D pose analysis",
+    analyzingPose: "Analyzing 3D pose...",
+    inspectCaseASample: "Inspect Case A sample",
+    deleteBtn: "Delete My Video & Data Now",
+    deletingBtn: "Deleting...",
+    drillsHeading: "Recommended low-risk drills",
+    drillsHint:
+      "Not sure how to do a drill? Expand How to do this below, stay at or under 3/10 discomfort, or bring the clinician questions to a PT.",
+    howToDoThis: "How to do this (3 steps) & easier version",
+    easierVersionLabel: "Easier version:",
+    skipAskClinicianLabel: "Skip & ask a clinician if:",
+    readIllustratedPrefix: "Read illustrated guide on",
+    painRuleHeading: "During & next-day pain rule (24-hour check)",
+    painDuringLabel: "During:",
+    painNextDayLabel: "Next 24h:",
+    painDuring:
+      "Keep discomfort at or below 3/10—mild muscle work or stretch is fine; stop right away on sharp pain, pinching, locking, or dizziness.",
+    painNextDay: "Within 24 hours: mild muscle warmth that eases quickly is normal.",
+    painScaleBack:
+      "If joint swelling, stiffness, or pain is worse the next morning, cut reps and range in half—or pause until a physical therapist evaluates you.",
+    clinicianEmailLabel: "Clinician email (optional)",
+    clinicianEmailPlaceholder: "clinician@clinic.org (defaults to demo inbox)",
+    skeletonOnlyLabel: "Skeleton-only clinician email (excludes raw home background video)",
+    runAll3Care: "Run all 3 care actions",
+    dispatchingCare: "Dispatching care actions...",
+    scheduleCalendar: "Schedule daily reminders (Google Calendar)",
+    logNotion: "Log ROM recovery tracker (Notion)",
+    emailGmailReport: "Email skeleton-only clinician report (Gmail)",
+    printHandoutTitle: "RehabBridge Clinician Screening Handout",
+  },
+};
+
+const ES: UiStrings = {
+  stations: ["Seguridad", "Video", "Pose 3D", "Revisión", "Cuidado"],
+  home: {
+    heroTitle: "Evaluación de movimiento gratuita desde un video corto.",
+    heroLead:
+      "Mida el rango articular, detecte riesgos de caída en casa y revise ejercicios respaldados por NIH, AAOS y NHS. Sin cuenta. Los videos se borran en 24 horas.",
+    inspectCaseA: "Ver Caso A",
+    safetyCheckCta: "Control de seguridad",
+    colBay: "Bahía",
+    colProtocol: "Protocolo de movimiento",
+    colAction: "Acción",
+    openCaseA: "Abrir Caso A",
+    openCaseB: "Abrir Caso B",
+    startScreen: "Iniciar prueba",
+    previewHeading: "Vista previa de calibración",
+    leftKnee: "Rodilla izq.",
+    rightKnee: "Rodilla der.",
+    opticalBand: "Margen óptico",
+    intakeHeading: "Verificación de seguridad de 15 segundos",
+    intakeIntro:
+      "Ejecútela antes de grabar. Un filtro de código detiene los ejercicios si hay síntomas urgentes, sin depender solo de un modelo de lenguaje.",
+    protocolLabel: "Protocolo de movimiento",
+    ageBandLabel: "Rango de edad",
+    ageBandHint: "Ajusta la guía de caídas.",
+    flagPop: "Chasquido repentino o golpe agudo antes del dolor",
+    flagNerve: "Dolor nervioso irradiado, entumecimiento, hormigueo o debilidad",
+    flagCalf: "Hinchazón, enrojecimiento o calor repentino en una pantorrilla",
+    flagPostOp: "Cirugía reciente sin alta médica para hacer ejercicio",
+    flagDizziness: "Mareo, desmayo, dolor en el pecho o falta de aire",
+    painLevel: "Nivel de dolor hoy",
+    painNone: "0 · Ninguno",
+    painStopThreshold: "7+ · Activa pausa médica",
+    painSevere: "10 · Severo",
+    noteLabel: "Nota opcional sobre el movimiento",
+    notePlaceholder: "Ejemplo: La rodilla derecha está rígida al bajar escaleras.",
+    consentLabel:
+      "Consiento el procesamiento del video para esta evaluación. Los clips se borran automáticamente tras 24 horas y pueden eliminarse en cualquier momento.",
+    stopHeadline: "Detenga el ejercicio y consulte a un profesional.",
+    stopEmergency:
+      "Llame a emergencias (ej., 911 o su número local) de inmediato si hay dolor en el pecho, falta de aire, desmayo, pérdida de control de esfínteres o imposibilidad de apoyar peso.",
+    stopSampleLink: "Ver expediente de referencia (Caso C)",
+    submitting: "Verificando seguridad...",
+    openReferralDossier: "Abrir remisión médica",
+    beginScreening: "Comenzar evaluación",
+    referenceCasesHeading: "Casos de referencia",
+    referenceCasesIntro:
+      "Abra cualquier expediente sintético en menos de un segundo para inspeccionar el goniómetro digital, las citas médicas y el registro de seguridad.",
+    privacyTitle: "Privacidad por defecto:",
+    privacyBody:
+      "Los videos expiran en 24 horas en Nebius Object Storage, la eliminación inmediata borra el registro y el correo al clínico usa solo el esqueleto sin fondo doméstico.",
+    footerDisclaimer: "Solo ayuda educativa y de evaluación — no es un diagnóstico médico.",
+  },
+  guide: {
+    heading: "Cómo realizar y grabar esta prueba",
+    pauseDemo: "Pausar demo",
+    playDemo: "Reproducir demo",
+    cameraFloorHeading: "Cámara y preparación del piso",
+    recordingTipsHeading: "Consejos de grabación (celular y límite de 30 MB)",
+    recordingTips: [
+      "Grabe en 1080p o 720p con la cámara trasera (evita el espejo izq./der. de selfie; los videos 4K .MOV superan 30 MB en ~10 s).",
+      "Use ropa ajustada que contraste con la pared y mire hacia una luz brillante o ventana (evite contraluz detrás de usted).",
+      "Apoye el celular firme a la altura de la cintura/pecho; en móvil, puede grabar directo o elegir de su galería.",
+    ],
+    unsureHeading: "¿Inseguro o inestable?",
+    check24h:
+      "Control de 24 h: si el dolor o la hinchazón empeoran mañana, haga una pausa y consulte a un clínico.",
+  },
+  studio: {
+    backToBoard: "Volver al tablero",
+    statusStop: "PAUSA DE SEGURIDAD",
+    statusCaution: "PRECAUCIÓN",
+    statusCleared: "APROBADO",
+    copyLink: "Copiar enlace",
+    copiedLink: "Copiado",
+    printPdf: "Imprimir / PDF",
+    saveLinkBanner:
+      "No se creó una cuenta: cerrar esta pestaña pierde este enlace privado. Copie el enlace o imprima antes de salir (los clips se borran en 24 h).",
+    tabSummary: "Resumen",
+    tabEvidence: "Evidencia",
+    tabCare: "Plan de cuidado",
+    stopPanelTitle: "Grabación detenida antes del análisis GPU",
+    stopPanelBody:
+      "La verificación de seguridad detuvo esta sesión por síntomas agudos. No se subió ningún video y se facturaron 0 segundos de GPU.",
+    emergencyNowHeading:
+      "Llame a emergencias ahora mismo (ej., 911 o su número local) si nota:",
+    emergencySigns: [
+      "Dolor en el pecho, falta de aire súbita, desmayo o mareo — sobre todo con hinchazón en la pantorrilla",
+      "Pérdida de control intestinal/vesical o entumecimiento nuevo en la ingle o ambas piernas",
+      "Articulación deformada, herida abierta o imposibilidad súbita de apoyar peso",
+    ],
+    clinicExamLead: "De lo contrario, coordine una evaluación presencial pronta:",
+    clinicExamBody: "use las acciones de remisión a la derecha y mantenga el ejercicio en pausa.",
+    referralActionsOnly: "Solo acciones de remisión clínica",
+    referralActionsDesc:
+      "Los recordatorios de ejercicio están bloqueados en sesiones detenidas. Solo se permiten herramientas de remisión y cita médica.",
+    bookEvaluation: "Reservar evaluación presencial",
+    emailReferralSummary: "Enviar resumen de alerta al clínico",
+    awaitingHeading: "Seguridad aprobada — listo para su video",
+    awaitingSubcopy:
+      "Suba un clip MP4 o MOV de 15–30 segundos (máx. 30 MB). Se envía por URL firmada PUT con borrado automático en 24 horas.",
+    chooseClip: "Elegir clip MP4 o MOV",
+    uploadClip: "Subir video de movimiento",
+    uploadingClip: "Subiendo clip...",
+    runAnalysis: "Ejecutar análisis 3D",
+    analyzingPose: "Analizando pose 3D...",
+    inspectCaseASample: "Ver ejemplo Caso A",
+    deleteBtn: "Eliminar mi video y datos ahora",
+    deletingBtn: "Eliminando...",
+    drillsHeading: "Ejercicios de bajo riesgo recomendados",
+    drillsHint:
+      "¿No sabe cómo hacer un ejercicio? Despliegue Cómo hacerlo abajo, mantenga la molestia en 3/10 o menos, o consulte a un fisioterapeuta.",
+    howToDoThis: "Cómo hacerlo (3 pasos) y versión más fácil",
+    easierVersionLabel: "Versión más fácil:",
+    skipAskClinicianLabel: "Omita y consulte a un clínico si:",
+    readIllustratedPrefix: "Ver guía ilustrada en",
+    painRuleHeading: "Regla de dolor durante y al día siguiente (24 h)",
+    painDuringLabel: "Durante:",
+    painNextDayLabel: "Próx. 24 h:",
+    painDuring:
+      "Mantenga la molestia en 3/10 o menos; deténgase de inmediato ante dolor agudo, bloqueo o mareo.",
+    painNextDay: "En 24 horas: un calor muscular leve que cede rápido es normal.",
+    painScaleBack:
+      "Si la hinchazón, rigidez o dolor empeoran a la mañana siguiente, reduzca repeticiones a la mitad o haga una pausa.",
+    clinicianEmailLabel: "Correo del clínico (opcional)",
+    clinicianEmailPlaceholder: "clinico@clinica.org (por defecto correo demo)",
+    skeletonOnlyLabel: "Correo solo con esqueleto (excluye video original del hogar)",
+    runAll3Care: "Ejecutar las 3 acciones de cuidado",
+    dispatchingCare: "Enviando acciones...",
+    scheduleCalendar: "Programar recordatorios diarios (Google Calendar)",
+    logNotion: "Registrar progreso ROM (Notion)",
+    emailGmailReport: "Enviar informe solo esqueleto al clínico (Gmail)",
+    printHandoutTitle: "Hoja de evaluación clínica RehabBridge",
+  },
+};
+
+const FR: UiStrings = {
+  stations: ["Sécurité", "Vidéo", "Pose 3D", "Bilan", "Suivi"],
+  home: {
+    heroTitle: "Évaluation gratuite du mouvement à partir d'une courte vidéo.",
+    heroLead:
+      "Mesurez l'amplitude articulaire, repérez les risques de chute à domicile et consultez des exercices issus de NIH, AAOS et NHS. Sans compte. Suppression sous 24 h.",
+    inspectCaseA: "Voir le Cas A",
+    safetyCheckCta: "Bilan sécurité",
+    colBay: "Poste",
+    colProtocol: "Protocole de mouvement",
+    colAction: "Action",
+    openCaseA: "Ouvrir Cas A",
+    openCaseB: "Ouvrir Cas B",
+    startScreen: "Démarrer",
+    previewHeading: "Aperçu de calibration",
+    leftKnee: "Genou gauche",
+    rightKnee: "Genou droit",
+    opticalBand: "Marge optique",
+    intakeHeading: "Contrôle sécurité de 15 secondes",
+    intakeIntro:
+      "À faire avant chaque vidéo. Un garde-fou déterministe bloque les exercices en cas de symptôme urgent, sans dépendre uniquement d'un modèle IA.",
+    protocolLabel: "Protocole de mouvement",
+    ageBandLabel: "Tranche d'âge",
+    ageBandHint: "Adapte le risque de chute.",
+    flagPop: "Craquement soudain ou traumatisme aigu avant la douleur",
+    flagNerve: "Douleur nerveuse irradiante, engourdissement ou faiblesse",
+    flagCalf: "Gonflement, rougeur ou chaleur soudaine d'un mollet",
+    flagPostOp: "Chirurgie récente sans accord médical pour l'exercice",
+    flagDizziness: "Vertiges, malaise, douleur thoracique ou essoufflement",
+    painLevel: "Douleur aujourd'hui",
+    painNone: "0 · Aucune",
+    painStopThreshold: "7+ · Déclenche l'arrêt",
+    painSevere: "10 · Sévère",
+    noteLabel: "Note de mouvement (facultatif)",
+    notePlaceholder: "Exemple : Genou droit raide en descendant les escaliers.",
+    consentLabel:
+      "J'accepte le traitement vidéo pour cette évaluation. Les clips sont supprimés automatiquement après 24 heures et effaçables à tout moment.",
+    stopHeadline: "Arrêtez l'exercice et consultez un clinicien.",
+    stopEmergency:
+      "Appelez les urgences (ex. 15/112/911) immédiatement en cas de douleur thoracique, essoufflement, malaise, perte de contrôle sphinctérien ou appui impossible.",
+    stopSampleLink: "Voir un dossier d'alerte (Cas C)",
+    submitting: "Vérification en cours...",
+    openReferralDossier: "Ouvrir le dossier de suivi",
+    beginScreening: "Commencer l'évaluation",
+    referenceCasesHeading: "Cas de référence",
+    referenceCasesIntro:
+      "Ouvrez un dossier synthétique instantané pour explorer le goniomètre numérique, les citations cliniques et l'arrêt sécurité.",
+    privacyTitle: "Confidentialité par défaut :",
+    privacyBody:
+      "Les vidéos expirent après 24 h sur Nebius Object Storage, la suppression immédiate efface tout et l'export clinicien n'inclut que le squelette.",
+    footerDisclaimer: "Outil d'évaluation et d'éducation uniquement — pas un diagnostic médical.",
+  },
+  guide: {
+    heading: "Comment effectuer et filmer ce test",
+    pauseDemo: "Pause démo",
+    playDemo: "Lire démo",
+    cameraFloorHeading: "Caméra et préparation du sol",
+    recordingTipsHeading: "Conseils vidéo (téléphone et limite 30 Mo)",
+    recordingTips: [
+      "Filmez en 1080p ou 720p avec la caméra arrière (évite l'effet miroir selfie ; la 4K .MOV dépasse 30 Mo en ~10 s).",
+      "Portez des vêtements ajustés contrastant avec le mur face à une lumière vive (évitez le contre-jour).",
+      "Calez le téléphone à hauteur de taille/poitrine ; sur mobile, vous pouvez filmer ou choisir depuis la galerie.",
+    ],
+    unsureHeading: "Incertain ou instable ?",
+    check24h:
+      "Contrôle 24 h : si la douleur ou le gonflement augmente demain, faites une pause et consultez.",
+  },
+  studio: {
+    backToBoard: "Retour au tableau",
+    statusStop: "ARRÊT SÉCURITÉ",
+    statusCaution: "PRUDENCE",
+    statusCleared: "VALIDÉ",
+    copyLink: "Copier le lien",
+    copiedLink: "Copié",
+    printPdf: "Imprimer / PDF",
+    saveLinkBanner:
+      "Aucun compte créé : fermer cet onglet fait perdre ce lien privé. Copiez le lien ou imprimez avant de partir (vidéos supprimées sous 24 h).",
+    tabSummary: "Résumé",
+    tabEvidence: "Preuves",
+    tabCare: "Plan de soin",
+    stopPanelTitle: "Enregistrement arrêté avant l'analyse GPU",
+    stopPanelBody:
+      "Le contrôle sécurité a bloqué cette séance pour symptômes aigus. Aucune vidéo n'a été téléversée et 0 seconde GPU n'a été facturée.",
+    emergencyNowHeading:
+      "Appelez les urgences immédiatement (ex. 15/112/911) si vous observez :",
+    emergencySigns: [
+      "Douleur thoracique, essoufflement soudain, malaise ou vertiges — surtout avec un mollet gonflé",
+      "Perte de contrôle urinaire/fécale ou nouvel engourdissement à l'aine ou aux deux jambes",
+      "Articulation déformée, plaie ouverte ou impossibilité soudaine de poser le pied",
+    ],
+    clinicExamLead: "Sinon, prévoyez un examen clinique en présentiel :",
+    clinicExamBody: "utilisez les actions de référence à droite tout en suspendant l'exercice.",
+    referralActionsOnly: "Actions d'orientation clinique uniquement",
+    referralActionsDesc:
+      "Les rappels d'exercices sont bloqués sur les séances arrêtées. Seuls les outils d'orientation médicale restent actifs.",
+    bookEvaluation: "Réserver une évaluation clinique",
+    emailReferralSummary: "Envoyer le résumé d'alerte au clinicien",
+    awaitingHeading: "Contrôle validé — prêt pour votre vidéo",
+    awaitingSubcopy:
+      "Téléversez un clip MP4 ou MOV de 15–30 s (max. 30 Mo) via URL signée PUT avec suppression automatique sous 24 h.",
+    chooseClip: "Choisir un clip MP4 ou MOV",
+    uploadClip: "Téléverser le clip",
+    uploadingClip: "Téléversement...",
+    runAnalysis: "Lancer l'analyse 3D",
+    analyzingPose: "Analyse 3D en cours...",
+    inspectCaseASample: "Voir l'exemple Cas A",
+    deleteBtn: "Supprimer ma vidéo et mes données",
+    deletingBtn: "Suppression...",
+    drillsHeading: "Exercices doux recommandés",
+    drillsHint:
+      "Un doute sur un mouvement ? Dépliez Comment faire ci-dessous, restez à 3/10 max., ou parlez-en à un kinésithérapeute.",
+    howToDoThis: "Comment faire (3 étapes) et version plus simple",
+    easierVersionLabel: "Version plus simple :",
+    skipAskClinicianLabel: "Arrêtez et consultez si :",
+    readIllustratedPrefix: "Lire le guide illustré sur",
+    painRuleHeading: "Règle douleur pendant et lendemain (24 h)",
+    painDuringLabel: "Pendant :",
+    painNextDayLabel: "24 h après :",
+    painDuring:
+      "Gardez la gêne sous 3/10 ; stoppez immédiatement en cas de douleur vive, blocage ou vertige.",
+    painNextDay: "Sous 24 h : une légère chaleur musculaire qui passe vite est normale.",
+    painScaleBack:
+      "Si le gonflement, la raideur ou la douleur empirent le lendemain matin, réduisez de moitié ou faites une pause.",
+    clinicianEmailLabel: "E-mail du clinicien (facultatif)",
+    clinicianEmailPlaceholder: "clinicien@cabinet.org (démo par défaut)",
+    skeletonOnlyLabel: "E-mail squelette seul (exclut la vidéo brute du domicile)",
+    runAll3Care: "Exécuter les 3 actions de suivi",
+    dispatchingCare: "Envoi en cours...",
+    scheduleCalendar: "Planifier des rappels quotidiens (Google Calendar)",
+    logNotion: "Journaliser l'amplitude (Notion)",
+    emailGmailReport: "Envoyer le rapport squelette seul (Gmail)",
+    printHandoutTitle: "Fiche de bilan clinique RehabBridge",
+  },
+};
+
+const HI: UiStrings = {
+  stations: ["सुरक्षा", "वीडियो", "3D पोज़", "समीक्षा", "देखभाल"],
+  home: {
+    heroTitle: "एक छोटे फ़ोन वीडियो से मुफ़्त मूवमेंट जाँच।",
+    heroLead:
+      "जोड़ों की गति मापें, घर में गिरने के जोखिम पहचानें और NIH, AAOS व NHS के प्रमाणित व्यायाम देखें। कोई खाता नहीं। वीडियो 24 घंटे में स्वतः हट जाते हैं।",
+    inspectCaseA: "केस A देखें",
+    safetyCheckCta: "सुरक्षा जाँच",
+    colBay: "क्रम",
+    colProtocol: "मूवमेंट प्रोटोकॉल",
+    colAction: "कार्य",
+    openCaseA: "केस A खोलें",
+    openCaseB: "केस B खोलें",
+    startScreen: "शुरू करें",
+    previewHeading: "लाइव कैलिब्रेशन पूर्वावलोकन",
+    leftKnee: "बायाँ घुटना",
+    rightKnee: "दायाँ घुटना",
+    opticalBand: "अनुमानित त्रुटि",
+    intakeHeading: "15-सेकंड की सुरक्षा जाँच",
+    intakeIntro:
+      "हर रिकॉर्डिंग से पहले करें। गंभीर लक्षण होने पर कोड-स्तरीय सुरक्षा गेट सभी व्यायाम रोक देता है।",
+    protocolLabel: "मूवमेंट प्रोटोकॉल",
+    ageBandLabel: "आयु वर्ग",
+    ageBandHint: "गिरने के जोखिम का संदर्भ।",
+    flagPop: "दर्द शुरू होने से पहले अचानक चटक या गंभीर चोट",
+    flagNerve: "फैलता नस दर्द, सुन्नपन, झुनझुनी या पैर की कमज़ोरी",
+    flagCalf: "एक तरफ़ पिंडली में अचानक सूजन, लाली या गर्माहट",
+    flagPostOp: "बिना डॉक्टर अनुमति के हाल की सर्जरी",
+    flagDizziness: "चक्कर, बेहोशी, सीने में दर्द या साँस फूलना",
+    painLevel: "आज दर्द का स्तर",
+    painNone: "0 · नहीं",
+    painStopThreshold: "7+ · सुरक्षा रोक सक्रिय",
+    painSevere: "10 · गंभीर",
+    noteLabel: "वैकल्पिक मूवमेंट नोट",
+    notePlaceholder: "उदाहरण: सीढ़ियाँ उतरते समय दाएँ घुटने में जकड़न।",
+    consentLabel:
+      "मैं जाँच हेतु वीडियो प्रोसेसिंग की सहमति देता/देती हूँ। वीडियो 24 घंटे बाद स्वतः हट जाते हैं और कभी भी मिटाए जा सकते हैं।",
+    stopHeadline: "व्यायाम रोकें और चिकित्सक से मिलें।",
+    stopEmergency:
+      "सीने में दर्द, साँस फूलना, बेहोशी, मल-मूत्र नियंत्रण खोना या पैर पर वज़न न रख पाने पर तुरंत आपातकालीन सेवा (108/112/911) को कॉल करें।",
+    stopSampleLink: "उदाहरण रेफ़रल रिपोर्ट देखें (केस C)",
+    submitting: "सुरक्षा जाँच चल रही है...",
+    openReferralDossier: "रेफ़रल रिपोर्ट खोलें",
+    beginScreening: "जाँच शुरू करें",
+    referenceCasesHeading: "उदाहरण केस",
+    referenceCasesIntro:
+      "डिजिटल गोनियोमीटर, स्वास्थ्य स्रोत और सुरक्षा रोक देखने के लिए कोई भी तैयार डेमो केस खोलें।",
+    privacyTitle: "डिफ़ॉल्ट गोपनीयता:",
+    privacyBody:
+      "वीडियो 24 घंटे में स्वतः हटते हैं, एक क्लिक में डेटा डिलीट होता है और क्लिनिशियन रिपोर्ट में केवल स्केलेटन आँकड़े जाते हैं।",
+    footerDisclaimer: "केवल शैक्षणिक व प्रारंभिक जाँच सहायक — चिकित्सीय निदान नहीं।",
+  },
+  guide: {
+    heading: "यह जाँच कैसे करें और फ़िल्म करें",
+    pauseDemo: "डेमो रोकें",
+    playDemo: "डेमो चलाएँ",
+    cameraFloorHeading: "कैमरा और फ़र्श सेटअप",
+    recordingTipsHeading: "रिकॉर्डिंग टिप्स (फ़ोन और 30 MB सीमा)",
+    recordingTips: [
+      "रियर कैमरे से 1080p या 720p में रिकॉर्ड करें (सेल्फी मिररिंग से बचें; 4K .MOV ~10 सेकंड में 30 MB पार कर जाता है)।",
+      "दीवार से अलग रंग के फ़िटिंग कपड़े पहनें और सामने तेज़ रोशनी रखें (पीछे खिड़की से बचें)।",
+      "फ़ोन को कमर/छाती की ऊँचाई पर स्थिर रखें; मोबाइल पर सीधे रिकॉर्ड या गैलरी से चुन सकते हैं।",
+    ],
+    unsureHeading: "असुरक्षित या अस्थिर लग रहा है?",
+    check24h:
+      "24-घंटे जाँच: यदि कल जोड़ों का दर्द या सूजन बढ़े, तो रोकें और चिकित्सक से सलाह लें।",
+  },
+  studio: {
+    backToBoard: "मुख्य बोर्ड पर लौटें",
+    statusStop: "सुरक्षा रोक",
+    statusCaution: "सावधानी",
+    statusCleared: "मंज़ूर",
+    copyLink: "लिंक कॉपी करें",
+    copiedLink: "कॉपी हो गया",
+    printPdf: "प्रिंट / PDF",
+    saveLinkBanner:
+      "कोई खाता नहीं बना है — टैब बंद करने पर यह निजी लिंक खो सकता है। जाने से पहले लिंक कॉपी या प्रिंट करें (क्लिप 24 घंटे में हटेंगे)।",
+    tabSummary: "सारांश",
+    tabEvidence: "साक्ष्य",
+    tabCare: "केयर प्लान",
+    stopPanelTitle: "GPU विश्लेषण से पहले रिकॉर्डिंग रोक दी गई",
+    stopPanelBody:
+      "गंभीर लक्षणों के कारण सुरक्षा जाँच ने सत्र रोक दिया। कोई वीडियो अपलोड नहीं हुआ और 0 GPU सेकंड खर्च हुए।",
+    emergencyNowHeading:
+      "यदि निम्न लक्षण दिखें तो तुरंत आपातकालीन सेवा (108/112/911) को कॉल करें:",
+    emergencySigns: [
+      "सीने में दर्द, अचानक साँस फूलना, बेहोशी या चक्कर — खासकर पिंडली की सूजन के साथ",
+      "मल या मूत्र नियंत्रण खोना, या जाँघ/दोनों पैरों में नया सुन्नपन",
+      "जोड़ का विकृत दिखना, खुला घाव या पैर पर बिल्कुल वज़न न रख पाना",
+    ],
+    clinicExamLead: "अन्यथा जल्द चिकित्सक से प्रत्यक्ष जाँच कराएँ:",
+    clinicExamBody: "दाईं ओर दिए रेफ़रल विकल्प उपयोग करें और व्यायाम बंद रखें।",
+    referralActionsOnly: "केवल क्लिनिशियन रेफ़रल कार्य",
+    referralActionsDesc:
+      "रोके गए सत्रों में व्यायाम रिमाइंडर बंद रहते हैं। केवल अपॉइंटमेंट व रेफ़रल विकल्प उपलब्ध हैं।",
+    bookEvaluation: "प्रत्यक्ष जाँच अपॉइंटमेंट बुक करें",
+    emailReferralSummary: "चिकित्सक को अलर्ट सारांश ईमेल करें",
+    awaitingHeading: "सुरक्षा जाँच पूरी — वीडियो अपलोड के लिए तैयार",
+    awaitingSubcopy:
+      "15–30 सेकंड की MP4 या MOV क्लिप (अधिकतम 30 MB) अपलोड करें। यह 24 घंटे बाद स्वतः हट जाएगी।",
+    chooseClip: "MP4 या MOV क्लिप चुनें",
+    uploadClip: "वीडियो अपलोड करें",
+    uploadingClip: "अपलोड हो रहा है...",
+    runAnalysis: "3D पोज़ विश्लेषण चलाएँ",
+    analyzingPose: "3D विश्लेषण जारी...",
+    inspectCaseASample: "केस A उदाहरण देखें",
+    deleteBtn: "मेरा वीडियो और डेटा अभी हटाएँ",
+    deletingBtn: "हटाया जा रहा है...",
+    drillsHeading: "सुझाए गए हल्के व्यायाम",
+    drillsHint:
+      "अभ्यास का तरीका जानने के लिए नीचे कैसे करें खोलें, असुविधा 3/10 तक रखें, या फ़िज़ियोथेरेपिस्ट से पूछें।",
+    howToDoThis: "कैसे करें (3 चरण) व आसान विकल्प",
+    easierVersionLabel: "आसान विकल्प:",
+    skipAskClinicianLabel: "रोकें और चिकित्सक से पूछें यदि:",
+    readIllustratedPrefix: "सचित्र गाइड पढ़ें:",
+    painRuleHeading: "व्यायाम के दौरान व अगले दिन दर्द नियम (24 घंटे)",
+    painDuringLabel: "दौरान:",
+    painNextDayLabel: "अगले 24 घंटे:",
+    painDuring:
+      "असुविधा 3/10 या उससे कम रखें; तेज़ दर्द, अटकने या चक्कर पर तुरंत रुकें।",
+    painNextDay: "24 घंटे में हल्की गर्माहट जो जल्दी शांत हो जाए सामान्य है।",
+    painScaleBack:
+      "यदि अगली सुबह सूजन, जकड़न या दर्द बढ़े, तो दोहराव आधा करें या रोक दें।",
+    clinicianEmailLabel: "चिकित्सक का ईमेल (वैकल्पिक)",
+    clinicianEmailPlaceholder: "clinician@clinic.org (डिफ़ॉल्ट डेमो इनबॉक्स)",
+    skeletonOnlyLabel: "केवल स्केलेटन ईमेल (घर का वीडियो शामिल नहीं)",
+    runAll3Care: "तीनों केयर कार्य चलाएँ",
+    dispatchingCare: "कार्य भेजे जा रहे हैं...",
+    scheduleCalendar: "दैनिक रिमाइंडर सेट करें (Google Calendar)",
+    logNotion: "ROM प्रगति रिकॉर्ड करें (Notion)",
+    emailGmailReport: "स्केलेटन रिपोर्ट ईमेल करें (Gmail)",
+    printHandoutTitle: "RehabBridge क्लिनिकल स्क्रीनिंग रिपोर्ट",
+  },
+};
+
+const AR: UiStrings = {
+  stations: ["السلامة", "الفيديو", "تحليل 3D", "المراجعة", "الرعاية"],
+  home: {
+    heroTitle: "فحص مجاني للحركة من مقطع فيديو قصير بالهاتف.",
+    heroLead:
+      "قس مدى حركة المفاصل، واكتشف مخاطر السقوط في المنزل، وراجع تمارين مستندة إلى إرشادات NIH وAAOS وNHS. بدون حساب. تُحذف المقاطع خلال 24 ساعة.",
+    inspectCaseA: "معاينة الحالة A",
+    safetyCheckCta: "فحص السلامة",
+    colBay: "الرقم",
+    colProtocol: "بروتوكول الحركة",
+    colAction: "الإجراء",
+    openCaseA: "فتح الحالة A",
+    openCaseB: "فتح الحالة B",
+    startScreen: "ابدأ الفحص",
+    previewHeading: "معاينة المعايرة المباشرة",
+    leftKnee: "الركبة اليسرى",
+    rightKnee: "الركبة اليمنى",
+    opticalBand: "هامش الدقة",
+    intakeHeading: "فحص سلامة سريع (15 ثانية)",
+    intakeIntro:
+      "يُجرى قبل كل تسجيل. يوقف حاجز برمجي جميع التمارين فوراً عند ظهور أعراض خطيرة دون الاعتماد على الذكاء الاصطناعي وحده.",
+    protocolLabel: "بروتوكول الحركة",
+    ageBandLabel: "الفئة العمرية",
+    ageBandHint: "يخصّص تقييم السقوط.",
+    flagPop: "فرقعة مفاجئة أو إصابة حادة قبل بدء الألم",
+    flagNerve: "ألم عصبي ممتد أو تنميل أو ضعف في القدم",
+    flagCalf: "تورّم أو احمرار أو سخونة مفاجئة في بطة الساق",
+    flagPostOp: "جراحة حديثة دون إذن الطبيب لممارسة التمارين",
+    flagDizziness: "دوخة أو إغماء أو ألم في الصدر أو ضيق تنفس",
+    painLevel: "مستوى الألم اليوم",
+    painNone: "0 · لا يوجد",
+    painStopThreshold: "7+ · يفعّل الإيقاف الطبي",
+    painSevere: "10 · شديد",
+    noteLabel: "ملاحظة اختيارية عن الحركة",
+    notePlaceholder: "مثال: تيبّس في الركبة اليمنى عند نزول الدرج.",
+    consentLabel:
+      "أوافق على معالجة الفيديو لفحص الحركة. تُحذف المقاطع تلقائياً بعد 24 ساعة ويمكن حذفها في أي وقت.",
+    stopHeadline: "أوقف التمرين واستشر طبيباً مختصاً.",
+    stopEmergency:
+      "اتصل بالطوارئ فوراً (مثل 911 أو رقم الطوارئ المحلي) عند ألم الصدر، ضيق التنفس، الإغماء، فقدان التحكم بالإخراج، أو عدم القدرة على تحميل الوزن.",
+    stopSampleLink: "عرض ملف إحالة تجريبي (الحالة C)",
+    submitting: "جارٍ فحص السلامة...",
+    openReferralDossier: "فتح ملف الإحالة الطبية",
+    beginScreening: "بدء الفحص",
+    referenceCasesHeading: "حالات مرجعية",
+    referenceCasesIntro:
+      "افتح أي ملف تجريبي في أقل من ثانية لاستعراض المنقلة الرقمية، المراجع الطبية، وشاشة الإيقاف الآمن.",
+    privacyTitle: "الخصوصية افتراضياً:",
+    privacyBody:
+      "تنتهي صلاحية المقاطع خلال 24 ساعة على Nebius Object Storage، والحذف الفوري يزيل السجل، والتقرير الطبي يرسل الهيكل العظمي فقط.",
+    footerDisclaimer: "أداة فحص وتثقيف فقط — وليست تشخيصاً طبياً.",
+  },
+  guide: {
+    heading: "كيفية أداء وتصوير هذا الفحص",
+    pauseDemo: "إيقاف العرض",
+    playDemo: "تشغيل العرض",
+    cameraFloorHeading: "إعداد الكاميرا والأرضية",
+    recordingTipsHeading: "نصائح التصوير (الهاتف وحد 30 MB)",
+    recordingTips: [
+      "صوّر بدقة 1080p أو 720p بالكاميرا الخلفية (تجنّب انعكاس الكاميرا الأمامية؛ مقاطع 4K .MOV تتجاوز 30 MB خلال ~10 ثوانٍ).",
+      "ارتدِ ملابس مناسبة بلون مختلف عن الجدار وواجه إضاءة ساطعة (تجنّب الضوء الخلفي).",
+      "ثبّت الهاتف بارتفاع الخصر/الصدر؛ على الجوال يمكنك التسجيل مباشرة أو الاختيار من المعرض.",
+    ],
+    unsureHeading: "غير متأكد أو غير متوازن؟",
+    check24h:
+      "فحص 24 ساعة: إذا زاد الألم أو التورّم غداً، توقف واستشر طبيباً.",
+  },
+  studio: {
+    backToBoard: "العودة إلى اللوحة",
+    statusStop: "إيقاف سلامة",
+    statusCaution: "حذر",
+    statusCleared: "مُجاز",
+    copyLink: "نسخ الرابط",
+    copiedLink: "تم النسخ",
+    printPdf: "طباعة / PDF",
+    saveLinkBanner:
+      "لم يُنشأ حساب — إغلاق هذه الصفحة يُفقدك هذا الرابط الخاص. انسخه أو اطبعه قبل المغادرة (تُحذف المقاطع خلال 24 ساعة).",
+    tabSummary: "الملخص",
+    tabEvidence: "الأدلة",
+    tabCare: "خطة الرعاية",
+    stopPanelTitle: "تم إيقاف التسجيل قبل تحليل GPU",
+    stopPanelBody:
+      "أوقف فحص السلامة هذه الجلسة بسبب أعراض حادة. لم يُرفع أي فيديو ولم يُحتسب أي وقت GPU.",
+    emergencyNowHeading:
+      "اتصل بالطوارئ فوراً (مثل 911 أو رقم الطوارئ المحلي) إذا لاحظت:",
+    emergencySigns: [
+      "ألم في الصدر، ضيق تنفس مفاجئ، إغماء أو دوخة — خصوصاً مع تورّم بطة الساق",
+      "فقدان التحكم بالمثانة أو الأمعاء أو تنميل جديد في منطقة الفخذ أو الساقين",
+      "تغيّر شكل المفصل، جرح مفتوح، أو عجز مفاجئ عن تحميل الوزن على الساق",
+    ],
+    clinicExamLead: "وإلا، رتّب لفحص طبي حضوري قريب:",
+    clinicExamBody: "استخدم إجراءات الإحالة على الجانب الآخر مع إيقاف التمارين.",
+    referralActionsOnly: "إجراءات الإحالة الطبية فقط",
+    referralActionsDesc:
+      "تم حجب تذكيرات التمارين في الجلسات المتوقفة. تتوفر فقط أدوات الإحالة وحجز الطبيب.",
+    bookEvaluation: "حجز تقييم طبي حضوري",
+    emailReferralSummary: "إرسال ملخص التنبيه للطبيب",
+    awaitingHeading: "اجتزت فحص السلامة — جاهز لمقطع الفيديو",
+    awaitingSubcopy:
+      "ارفع مقطع MP4 أو MOV مدته 15–30 ثانية (حتى 30 MB). يُحذف تلقائياً بعد 24 ساعة.",
+    chooseClip: "اختر مقطع MP4 أو MOV",
+    uploadClip: "رفع مقطع الحركة",
+    uploadingClip: "جارٍ الرفع...",
+    runAnalysis: "تشغيل تحليل 3D",
+    analyzingPose: "جارٍ التحليل...",
+    inspectCaseASample: "معاينة الحالة A",
+    deleteBtn: "حذف الفيديو والبيانات الآن",
+    deletingBtn: "جارٍ الحذف...",
+    drillsHeading: "تمارين منخفضة الخطورة مقترحة",
+    drillsHint:
+      "غير متأكد من طريقة التمرين؟ افتح طريقة الأداء أدناه والتزم بانزعاج لا يتجاوز 3/10 أو استشر أخصائي علاج طبيعي.",
+    howToDoThis: "طريقة الأداء (3 خطوات) ونسخة أسهل",
+    easierVersionLabel: "نسخة أسهل:",
+    skipAskClinicianLabel: "توقف واسأل طبيباً إذا:",
+    readIllustratedPrefix: "اقرأ الدليل المصوّر على",
+    painRuleHeading: "قاعدة الألم أثناء التمرين وفي اليوم التالي (24 ساعة)",
+    painDuringLabel: "أثناء:",
+    painNextDayLabel: "خلال 24 ساعة:",
+    painDuring:
+      "أبقِ الانزعاج عند 3/10 أو أقل؛ توقف فوراً عند ألم حاد أو قفل مفصل أو دوخة.",
+    painNextDay: "خلال 24 ساعة: دفء عضلي خفيف يزول سريعاً أمر طبيعي.",
+    painScaleBack:
+      "إذا ساء التورّم أو التيبّس أو الألم في صباح اليوم التالي، قلّل التكرارات للنصف أو توقف.",
+    clinicianEmailLabel: "بريد الطبيب (اختياري)",
+    clinicianEmailPlaceholder: "clinician@clinic.org (افتراضياً بريد تجريبي)",
+    skeletonOnlyLabel: "تقرير بالهيكل العظمي فقط (بدون فيديو المنزل الأصلي)",
+    runAll3Care: "تنفيذ إجراءات الرعاية الثلاثة",
+    dispatchingCare: "جارٍ الإرسال...",
+    scheduleCalendar: "جدولة تذكيرات يومية (Google Calendar)",
+    logNotion: "تسجيل تقدم المدى الحركي (Notion)",
+    emailGmailReport: "إرسال تقرير الهيكل العظمي (Gmail)",
+    printHandoutTitle: "تقرير فحص RehabBridge للطبيب",
+  },
+};
+
+const DICT: Record<LanguageCode, UiStrings> = {
+  en: EN,
+  es: ES,
+  fr: FR,
+  hi: HI,
+  ar: AR,
+};
+
+export function getUiStrings(lang: LanguageCode): UiStrings {
+  return DICT[lang] ?? EN;
+}

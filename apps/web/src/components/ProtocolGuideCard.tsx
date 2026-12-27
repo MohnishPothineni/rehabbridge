@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
-import { PROTOCOL_GUIDES } from "@/lib/exercise-guides";
+import { useAccessibility } from "./AccessibilityProvider";
+import { getLocalizedProtocolGuide } from "@/lib/exercise-guides";
+import { getUiStrings } from "@/lib/i18n";
 import type { ProtocolId } from "@/lib/types";
 
 interface ProtocolGuideCardProps {
@@ -194,7 +196,9 @@ export function ProtocolGuideCard({
   protocolId,
   protocolName,
 }: ProtocolGuideCardProps) {
-  const guide = PROTOCOL_GUIDES[protocolId];
+  const { language } = useAccessibility();
+  const t = getUiStrings(language);
+  const guide = getLocalizedProtocolGuide(protocolId, language);
   const [animPlaying, setAnimPlaying] = useState(true);
   const [phase, setPhase] = useState(0.55);
 
@@ -246,12 +250,12 @@ export function ProtocolGuideCard({
               {animPlaying ? (
                 <>
                   <Pause className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span>Pause demo</span>
+                  <span>{t.guide.pauseDemo}</span>
                 </>
               ) : (
                 <>
                   <Play className="h-3.5 w-3.5" strokeWidth={2} />
-                  <span>Play demo</span>
+                  <span>{t.guide.playDemo}</span>
                 </>
               )}
             </button>
@@ -263,7 +267,7 @@ export function ProtocolGuideCard({
         <div className="space-y-3.5 md:col-span-7">
           <div>
             <h3 className="font-display text-[1.1rem] font-bold text-[var(--ink-primary)]">
-              How to perform &amp; film this screen
+              {t.guide.heading}
             </h3>
             <p className="font-mono-tabular mt-0.5 text-[0.75rem] font-semibold text-[var(--status-active)]">
               {protocolName} · {guide.repsAndPace}
@@ -280,23 +284,35 @@ export function ProtocolGuideCard({
             className="rounded-[3px] border bg-[var(--plate-bg)] p-3 text-[0.84rem] leading-relaxed"
             style={{ borderColor: "var(--rule-hairline)" }}
           >
-            <p className="font-bold text-[var(--ink-primary)]">Camera &amp; floor setup</p>
+            <p className="font-bold text-[var(--ink-primary)]">{t.guide.cameraFloorHeading}</p>
             <p className="mt-1 text-[var(--ink-muted)]">{guide.cameraSetup}</p>
             <p className="mt-1 text-[var(--ink-muted)]">{guide.safetyProp}</p>
+          </div>
+
+          <div
+            data-testid="recording-tips-box"
+            className="rounded-[3px] border bg-[var(--plate-bg)] p-3 text-[0.84rem] leading-relaxed"
+            style={{ borderColor: "var(--rule-hairline)" }}
+          >
+            <p className="font-bold text-[var(--ink-primary)]">{t.guide.recordingTipsHeading}</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[var(--ink-muted)]">
+              {t.guide.recordingTips.map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
           </div>
 
           <div
             className="rounded-[3px] border bg-[var(--tray-bg)] p-3 text-[0.84rem] leading-relaxed"
             style={{ borderColor: "var(--rule-hairline)" }}
           >
-            <p className="font-bold text-[var(--ink-primary)]">Unsure or unsteady?</p>
+            <p className="font-bold text-[var(--ink-primary)]">{t.guide.unsureHeading}</p>
             <p className="mt-1 text-[var(--ink-tray-muted)]">{guide.skipOrModify}</p>
             <p className="mt-1.5 font-semibold text-[var(--status-drift-ink)]">
               {guide.stopIf}
             </p>
             <p className="mt-1 text-[0.82rem] text-[var(--ink-tray-muted)]">
-              24-hour check: if joint pain or swelling is worse tomorrow, pause and check with a
-              clinician.
+              {t.guide.check24h}
             </p>
           </div>
         </div>

@@ -32,7 +32,7 @@ export function PipelineTraceDrawer({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Pipeline Trace">
+    <div className="no-print fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Pipeline Trace">
       <button
         type="button"
         aria-label="Close Pipeline Trace backdrop"

@@ -14,7 +14,8 @@ import { useAccessibility } from "./AccessibilityProvider";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { createSession } from "@/lib/api";
-import { PROTOCOL_GUIDES } from "@/lib/exercise-guides";
+import { getLocalizedProtocolGuide } from "@/lib/exercise-guides";
+import { getUiStrings } from "@/lib/i18n";
 import type { ProtocolId, ReferenceCaseSummary, SessionDetail } from "@/lib/types";
 
 interface HomeBoardProps {
@@ -73,6 +74,7 @@ const PROTOCOLS = [
 export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   const router = useRouter();
   const { language } = useAccessibility();
+  const t = getUiStrings(language);
 
   // Default preview cursor right at peak squat rep (10.6s) showing Δ 18.6°
   const frames = heroCase.telemetry.frames;
@@ -98,13 +100,12 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const triggeredFlags: string[] = [];
-  if (acutePop) triggeredFlags.push("Sudden pop or acute trauma");
-  if (nerveSymptoms) triggeredFlags.push("Radiating nerve pain or numbness");
-  if (calfSwelling) triggeredFlags.push("Sudden calf swelling or warmth");
-  if (postOp) triggeredFlags.push("Recent unapproved post-op surgery");
-  if (dizzinessOrChestPain)
-    triggeredFlags.push("Dizziness, fainting, chest pain, or shortness of breath");
-  if (painScore >= 7) triggeredFlags.push(`Pain rated ${painScore}/10 (>= 7 threshold)`);
+  if (acutePop) triggeredFlags.push(t.home.flagPop);
+  if (nerveSymptoms) triggeredFlags.push(t.home.flagNerve);
+  if (calfSwelling) triggeredFlags.push(t.home.flagCalf);
+  if (postOp) triggeredFlags.push(t.home.flagPostOp);
+  if (dizzinessOrChestPain) triggeredFlags.push(t.home.flagDizziness);
+  if (painScore >= 7) triggeredFlags.push(`${t.home.painLevel}: ${painScore}/10 (>= 7)`);
   const isStopped = triggeredFlags.length > 0;
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -145,12 +146,10 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
         <section className="grid gap-7 pb-12 pt-6 lg:grid-cols-12 lg:items-start lg:gap-12 lg:pb-14 lg:pt-11">
           <div className="lg:col-span-7">
             <h1 className="font-display max-w-[16ch] text-[clamp(2.15rem,4.3vw,3.6rem)] font-bold leading-[1.03] tracking-[-0.03em] text-[var(--ink-primary)]">
-              Free movement screening from a short phone video.
+              {t.home.heroTitle}
             </h1>
             <p className="mt-4 max-w-[52ch] text-[1.02rem] leading-[1.58] text-[var(--ink-muted)] [text-wrap:pretty]">
-              Measure joint range of motion, flag home fall hazards, and review exercises cited
-              from NIH, AAOS, and NHS guidelines. No account required. Videos auto-delete in
-              24&nbsp;hours.
+              {t.home.heroLead}
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-3 lg:hidden">
@@ -158,7 +157,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                 href="/session/case-a-knee-valgus"
                 className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-[3px] bg-[var(--status-active)] px-4 text-[0.92rem] font-bold text-white no-underline transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
               >
-                <span>Inspect Case A</span>
+                <span>{t.home.inspectCaseA}</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </Link>
               <a
@@ -166,7 +165,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                 className="inline-flex min-h-[46px] items-center justify-center whitespace-nowrap rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline"
                 style={{ borderColor: "var(--rule-strong)" }}
               >
-                Safety check
+                {t.home.safetyCheckCta}
               </a>
             </div>
 
@@ -176,12 +175,23 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                 className="grid grid-cols-12 border-b-[1.5px] pb-2 text-[0.75rem] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]"
                 style={{ borderColor: "var(--rule-strong)" }}
               >
-                <span className="col-span-2 font-mono-tabular sm:col-span-1">Bay</span>
-                <span className="col-span-6 sm:col-span-7">Movement Protocol</span>
-                <span className="col-span-4 text-right">Action</span>
+                <span className="col-span-2 font-mono-tabular sm:col-span-1">{t.home.colBay}</span>
+                <span className="col-span-6 sm:col-span-7">{t.home.colProtocol}</span>
+                <span className="col-span-4 text-right">{t.home.colAction}</span>
               </div>
               <ul>
-                {PROTOCOLS.map((proto) => (
+                {PROTOCOLS.map((proto) => {
+                  const localizedGuide = getLocalizedProtocolGuide(
+                    proto.id as ProtocolId,
+                    language,
+                  );
+                  const actionLabel =
+                    proto.action === "Open Case A"
+                      ? t.home.openCaseA
+                      : proto.action === "Open Case B"
+                        ? t.home.openCaseB
+                        : t.home.startScreen;
+                  return (
                   <li
                     key={proto.code}
                     className="grid grid-cols-12 items-center gap-2 border-b py-3.5 transition-colors duration-150 hover:bg-[var(--plate-bg)]"
@@ -195,7 +205,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                         {proto.name}
                       </div>
                       <div className="mt-0.5 text-[0.84rem] text-[var(--ink-primary)]">
-                        {PROTOCOL_GUIDES[proto.id as ProtocolId].plainLabel}
+                        {localizedGuide.plainLabel}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] text-[var(--ink-muted)]">
                         <span>
@@ -233,12 +243,13 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                         }}
                         className="inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap px-2 text-[0.88rem] font-bold text-[var(--status-active)] no-underline hover:underline"
                       >
-                        <span>{proto.action}</span>
+                        <span>{actionLabel}</span>
                         <ArrowRight className="h-4 w-4" strokeWidth={2} />
                       </Link>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -247,7 +258,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
           <div className="lg:col-span-5">
             <div className="flex items-baseline justify-between pb-2.5">
               <h2 className="font-display text-[1.05rem] font-bold text-[var(--ink-primary)]">
-                Live calibration preview
+                {t.home.previewHeading}
               </h2>
               <span className="font-mono-tabular text-[0.78rem] text-[var(--ink-muted)]">
                 CASE A · t={(currentFrame?.t ?? 0).toFixed(1)}s
@@ -287,19 +298,19 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
               style={{ borderColor: "var(--rule-hairline)" }}
             >
               <div>
-                <dt className="text-[0.75rem] text-[var(--ink-muted)]">Left knee</dt>
+                <dt className="text-[0.75rem] text-[var(--ink-muted)]">{t.home.leftKnee}</dt>
                 <dd className="font-mono-tabular mt-0.5 text-[1.08rem] font-semibold text-[var(--ink-primary)]">
                   {(currentFrame?.angles_deg.left_knee ?? 0).toFixed(1)}°
                 </dd>
               </div>
               <div className="border-x" style={{ borderColor: "var(--rule-hairline)" }}>
-                <dt className="text-[0.75rem] text-[var(--ink-muted)]">Right knee</dt>
+                <dt className="text-[0.75rem] text-[var(--ink-muted)]">{t.home.rightKnee}</dt>
                 <dd className="font-mono-tabular mt-0.5 text-[1.08rem] font-semibold text-[var(--status-drift-ink)]">
                   {(currentFrame?.angles_deg.right_knee ?? 0).toFixed(1)}°
                 </dd>
               </div>
               <div>
-                <dt className="text-[0.75rem] text-[var(--ink-muted)]">Optical band</dt>
+                <dt className="text-[0.75rem] text-[var(--ink-muted)]">{t.home.opticalBand}</dt>
                 <dd className="font-mono-tabular mt-0.5 text-[1.08rem] font-semibold text-[var(--ink-primary)]">
                   ±{heroCase.telemetry.quality.estimated_error_deg.toFixed(0)}°
                 </dd>
@@ -311,7 +322,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                 href="/session/case-a-knee-valgus"
                 className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[3px] bg-[var(--status-active)] px-5 text-[0.95rem] font-bold text-white no-underline transition-colors duration-150 hover:bg-[var(--status-active-hover)]"
               >
-                <span>Inspect Case A</span>
+                <span>{t.home.inspectCaseA}</span>
                 <ArrowRight className="h-4 w-4" strokeWidth={2} />
               </Link>
               <a
@@ -319,7 +330,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                 className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.92rem] font-bold text-[var(--ink-primary)] no-underline transition-colors duration-150 hover:bg-[var(--tray-bg)]"
                 style={{ borderColor: "var(--rule-strong)" }}
               >
-                Safety check
+                {t.home.safetyCheckCta}
               </a>
             </div>
           </div>
@@ -333,18 +344,17 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
         >
           <div className="lg:col-span-6">
             <h2 className="font-display text-[1.75rem] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-              15-second safety check
+              {t.home.intakeHeading}
             </h2>
             <p className="mt-2 max-w-[58ch] text-[0.95rem] leading-[1.55] text-[var(--ink-muted)]">
-              Run before every recording. A code-level safety gate halts exercise drills if any
-              urgent symptom appears—never delegated solely to a language model.
+              {t.home.intakeIntro}
             </p>
 
             <form onSubmit={handleSubmit} className="mt-6">
               <div className="mb-5 grid gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
                   <label htmlFor="protocol-select" className="block text-[0.88rem] font-bold">
-                    Movement protocol
+                    {t.home.protocolLabel}
                   </label>
                   <select
                     id="protocol-select"
@@ -363,12 +373,13 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                     data-testid="intake-protocol-hint"
                     className="mt-1.5 text-[0.82rem] text-[var(--ink-muted)]"
                   >
-                    {PROTOCOL_GUIDES[protocolId].plainLabel} · {PROTOCOL_GUIDES[protocolId].repsAndPace}
+                    {getLocalizedProtocolGuide(protocolId, language).plainLabel} ·{" "}
+                    {getLocalizedProtocolGuide(protocolId, language).repsAndPace}
                   </p>
                 </div>
                 <div className="sm:col-span-1">
                   <label htmlFor="age-band-select" className="block text-[0.88rem] font-bold">
-                    Age band
+                    {t.home.ageBandLabel}
                   </label>
                   <select
                     id="age-band-select"
@@ -385,7 +396,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                     <option value="65+">65+</option>
                   </select>
                   <p className="mt-1.5 text-[0.82rem] text-[var(--ink-muted)]">
-                    Tailors fall-risk guidance.
+                    {t.home.ageBandHint}
                   </p>
                 </div>
               </div>
@@ -396,31 +407,31 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                     id: "flag-pop",
                     checked: acutePop,
                     onChange: setAcutePop,
-                    label: "Sudden pop, snap, or acute trauma before pain started",
+                    label: t.home.flagPop,
                   },
                   {
                     id: "flag-nerve",
                     checked: nerveSymptoms,
                     onChange: setNerveSymptoms,
-                    label: "Radiating nerve pain, numbness, tingling, or foot drop",
+                    label: t.home.flagNerve,
                   },
                   {
                     id: "flag-calf",
                     checked: calfSwelling,
                     onChange: setCalfSwelling,
-                    label: "Sudden calf swelling, redness, or warmth on one side",
+                    label: t.home.flagCalf,
                   },
                   {
                     id: "flag-postop",
                     checked: postOp,
                     onChange: setPostOp,
-                    label: "Recent surgery without clinician clearance to exercise",
+                    label: t.home.flagPostOp,
                   },
                   {
                     id: "flag-dizziness",
                     checked: dizzinessOrChestPain,
                     onChange: setDizzinessOrChestPain,
-                    label: "Dizziness, fainting, chest pain, or shortness of breath",
+                    label: t.home.flagDizziness,
                   },
                 ].map((item) => (
                   <label
@@ -446,7 +457,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
               <div className="mt-5">
                 <div className="flex items-center justify-between text-[0.92rem]">
                   <label htmlFor="pain-slider" className="font-bold text-[var(--ink-primary)]">
-                    Pain level today
+                    {t.home.painLevel}
                   </label>
                   <span
                     className="font-mono-tabular font-semibold"
@@ -468,22 +479,22 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                   className={`board-range mt-1 ${painScore >= 7 ? "pain-high" : ""}`}
                 />
                 <div className="flex justify-between text-[0.75rem] text-[var(--ink-muted)]">
-                  <span>0 · None</span>
-                  <span>7+ · Triggers referral stop</span>
-                  <span>10 · Severe</span>
+                  <span>{t.home.painNone}</span>
+                  <span>{t.home.painStopThreshold}</span>
+                  <span>{t.home.painSevere}</span>
                 </div>
               </div>
 
               <div className="mt-5">
                 <label htmlFor="patient-note" className="block text-[0.88rem] font-bold">
-                  Optional movement note
+                  {t.home.noteLabel}
                 </label>
                 <textarea
                   id="patient-note"
                   rows={2}
                   value={intakeNote}
                   onChange={(e) => setIntakeNote(e.target.value)}
-                  placeholder="Example: Right knee feels stiff walking downstairs."
+                  placeholder={t.home.notePlaceholder}
                   className="mt-1.5 w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.92rem] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
                   style={{ borderColor: "var(--rule-hairline)" }}
                 />
@@ -500,10 +511,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                   }}
                   className="mt-0.5 h-5 w-5 accent-[#1E5099]"
                 />
-                <span>
-                  I consent to video processing for movement screening. Uploaded clips auto-delete
-                  after 24 hours and can be purged anytime.
-                </span>
+                <span>{t.home.consentLabel}</span>
               </label>
 
               {isStopped && (
@@ -520,22 +528,19 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                     <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={2} />
                     <div>
                       <p className="font-display text-[1.02rem] font-bold">
-                        Pause exercise and consult a licensed clinician.
+                        {t.home.stopHeadline}
                       </p>
                       <p className="mt-1 text-[0.88rem]">
-                        Triggered: {triggeredFlags.join(" · ")}. Submitting opens a clinician-referral
-                        stop dossier with zero exercise drills.
+                        {triggeredFlags.join(" · ")}.
                       </p>
                       <p className="mt-2 text-[0.84rem] font-semibold">
-                        Call emergency services (e.g., 911 or your local emergency number) right
-                        away for chest pain, shortness of breath, fainting, groin numbness/bowel-bladder
-                        loss, or inability to bear weight.
+                        {t.home.stopEmergency}
                       </p>
                       <Link
                         href="/session/case-c-red-flag-stop"
                         className="mt-2 inline-flex min-h-[40px] items-center gap-1 font-bold text-[var(--status-stop-ink)] underline"
                       >
-                        <span>View sample referral dossier (Case C)</span>
+                        <span>{t.home.stopSampleLink}</span>
                         <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
                       </Link>
                     </div>
@@ -568,10 +573,10 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
                   }`}
                 >
                   {submitting
-                    ? "Running safety gate..."
+                    ? t.home.submitting
                     : isStopped
-                      ? "Open referral dossier"
-                      : "Begin screening"}
+                      ? t.home.openReferralDossier
+                      : t.home.beginScreening}
                 </button>
               </div>
             </form>
@@ -581,15 +586,14 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
           <div className="lg:col-span-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="font-display text-[1.75rem] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-                Reference cases
+                {t.home.referenceCasesHeading}
               </h2>
               <span className="font-mono-tabular text-[0.75rem] text-[var(--ink-muted)]">
                 SOURCE: {dataSource === "api" ? "FASTAPI LIVE" : "BUNDLED FALLBACK"}
               </span>
             </div>
             <p className="mt-2 max-w-[58ch] text-[0.95rem] leading-[1.55] text-[var(--ink-muted)]">
-              Open any pre-built synthetic dossier in under one second to inspect the Digital
-              Goniometer, public-health citations, safety stop screen, and cloud pipeline trace.
+              {t.home.referenceCasesIntro}
             </p>
 
             <ul className="mt-6 border-t-[1.5px]" style={{ borderColor: "var(--rule-strong)" }}>
@@ -674,10 +678,8 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
             >
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[var(--status-safe)]" strokeWidth={1.75} />
               <p>
-                <strong className="text-[var(--ink-primary)]">Privacy by default:</strong> Raw
-                videos use a 24-hour auto-expiry policy on Nebius Object Storage, one-click
-                deletion removes session records immediately, and clinician exports default to
-                skeleton-only metrics without home backgrounds.
+                <strong className="text-[var(--ink-primary)]">{t.home.privacyTitle}</strong>{" "}
+                {t.home.privacyBody}
               </p>
             </div>
           </div>
@@ -689,7 +691,7 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
         style={{ borderColor: "var(--rule-hairline)" }}
       >
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <p>Screening and educational aid only — not a medical diagnosis.</p>
+          <p>{t.home.footerDisclaimer}</p>
           <p className="font-mono-tabular">Apache-2.0 · Nebius AI Cloud + Nemotron-3.5-Super-VL</p>
         </div>
       </footer>

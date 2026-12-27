@@ -5,14 +5,17 @@ import Link from "next/link";
 import {
   AlertOctagon,
   Calendar,
+  Check,
   ChevronDown,
   ChevronLeft,
+  Copy,
   ExternalLink,
   FileText,
   Layers,
   Mail,
   Pause,
   Play,
+  Printer,
   ShieldAlert,
   Trash2,
   Upload,
@@ -23,11 +26,8 @@ import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
 import { ProtocolGuideCard } from "./ProtocolGuideCard";
-import {
-  EMERGENCY_NOW_SIGNS,
-  PAIN_MONITORING_RULES,
-  getDrillGuide,
-} from "@/lib/exercise-guides";
+import { getLocalizedDrillGuide } from "@/lib/exercise-guides";
+import { getUiStrings } from "@/lib/i18n";
 import {
   authorizeComposioToolkit,
   deleteSession,
@@ -81,13 +81,47 @@ interface StageEventItem {
 
 export function SessionStudio({ session: initialSession, dataSource }: SessionStudioProps) {
   const { language } = useAccessibility();
+  const t = getUiStrings(language);
   const [session, setSession] = useState<SessionDetail>(initialSession);
   const [traceOpen, setTraceOpen] = useState(false);
   const [traceState, setTraceState] = useState<PipelineTrace>(initialSession.trace);
   const [tab, setTab] = useState<DossierTab>("summary");
   const [expandedDrills, setExpandedDrills] = useState<Record<string, boolean>>({});
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [printing, setPrinting] = useState(false);
   const toggleDrill = (title: string) => {
     setExpandedDrills((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
+
+  useEffect(() => {
+    const onBefore = () => setPrinting(true);
+    const onAfter = () => setPrinting(false);
+    window.addEventListener("beforeprint", onBefore);
+    window.addEventListener("afterprint", onAfter);
+    return () => {
+      window.removeEventListener("beforeprint", onBefore);
+      window.removeEventListener("afterprint", onAfter);
+    };
+  }, []);
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard?.writeText(window.location.href);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setCopiedLink(false);
+    }
+  };
+
+  const handlePrint = () => {
+    setPrinting(true);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+      });
+    });
   };
   const [careMode, setCareMode] = useState<"demo_workspace" | "user_oauth">("demo_workspace");
   const [skeletonOnly, setSkeletonOnly] = useState(true);
@@ -109,6 +143,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
         actions,
         mode: careMode,
         skeleton_only: skeletonOnly,
+        recipient_email: recipientEmail.trim() || undefined,
       });
       setCareReceipts((prev) => [...prev, ...res.receipts]);
       setTraceState((prev) => ({
@@ -498,14 +533,147 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
       />
 
       <main className="mx-auto max-w-[1400px] px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+        {printing && (
+          <section
+            data-testid="print-handout"
+            className="hidden print:block space-y-5 text-[11pt] leading-relaxed text-[#101418]"
+          >
+            <div className="border-b-2 border-[#101418] pb-3">
+              <h1 className="font-display text-[18pt] font-bold">{t.studio.printHandoutTitle}</h1>
+              <p className="font-mono-tabular text-[9.5pt] text-[#4B5563]">
+                {session.case_code} · {session.protocol_name} · Session {session.id}
+              </p>
+              <p className="mt-1 text-[9.5pt] text-[#4B5563]">{session.assessment.disclaimer}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-[10pt]">
+              <div>
+                <strong>Status:</strong>{" "}
+                {isStop
+                  ? t.studio.statusStop
+                  : session.assessment.safety_status.toUpperCase()}
+              </div>
+              <div>
+                <strong>Age band:</strong> {session.intake.age_band}
+              </div>
+              <div>
+                <strong>Pain score:</strong> {session.intake.pain_score} / 10
+              </div>
+              <div>
+                <strong>Language:</strong> {session.intake.language.toUpperCase()}
+              </div>
+            </div>
+
+            {isStop ? (
+              <div className="border border-[#C91D1D] p-3">
+                <h2 className="font-bold text-[#991B1B]">{session.assessment.headline}</h2>
+                <p className="mt-1">{localizedSummary}</p>
+                <ul className="mt-2 list-disc pl-5">
+                  {session.assessment.triggered_flags.map((flag) => (
+                    <li key={flag} className="font-bold">
+                      {flag}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 font-bold text-[#991B1B]">{t.studio.emergencyNowHeading}</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {t.studio.emergencySigns.map((sign) => (
+                    <li key={sign}>{sign}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <h2 className="font-bold">{session.assessment.headline}</h2>
+                  <p className="mt-1">{localizedSummary}</p>
+                  {frames.length > 0 && (
+                    <p className="font-mono-tabular mt-2 text-[10pt]">
+                      {session.telemetry.metrics.left_label}:{" "}
+                      {session.telemetry.metrics.left_peak_rom_deg.toFixed(1)} ·{" "}
+                      {session.telemetry.metrics.right_label}:{" "}
+                      {session.telemetry.metrics.right_peak_rom_deg.toFixed(1)} · Δ{" "}
+                      {session.telemetry.metrics.asymmetry_delta_deg.toFixed(1)} (±
+                      {session.telemetry.quality.estimated_error_deg.toFixed(1)}°)
+                    </p>
+                  )}
+                </div>
+                {session.assessment.environment_hazards.length > 0 && (
+                  <div>
+                    <h2 className="font-bold">Room &amp; fall-risk cues</h2>
+                    <ul className="mt-1 list-disc pl-5">
+                      {session.assessment.environment_hazards.map((hz) => (
+                        <li key={hz.keyframe_id}>
+                          <strong>{hz.hazard}</strong> — {hz.recommendation}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {session.assessment.drills.length > 0 && (
+                  <div>
+                    <h2 className="font-bold">{t.studio.drillsHeading}</h2>
+                    <ul className="mt-2 space-y-2">
+                      {session.assessment.drills.map((drill) => {
+                        const dGuide = getLocalizedDrillGuide(
+                          drill.title,
+                          session.telemetry.protocol_id,
+                          language,
+                        );
+                        return (
+                          <li key={drill.title} className="border-t pt-2">
+                            <p className="font-bold">
+                              {drill.title} — {drill.dosage}
+                            </p>
+                            <ol className="mt-1 list-decimal pl-5">
+                              {dGuide.steps.map((step) => (
+                                <li key={step}>{step}</li>
+                              ))}
+                            </ol>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+
+            {session.assessment.clinician_questions.length > 0 && (
+              <div>
+                <h2 className="font-bold">Questions for your clinician</h2>
+                <ul className="mt-1 list-disc pl-5">
+                  {session.assessment.clinician_questions.map((q) => (
+                    <li key={q}>{q}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {session.assessment.citations.length > 0 && (
+              <div>
+                <h2 className="font-bold">Public-health references</h2>
+                <ul className="mt-1 list-disc pl-5 text-[9.5pt]">
+                  {session.assessment.citations.map((cit) => (
+                    <li key={cit.id}>
+                      [{cit.id}] {cit.title} ({cit.domain}) — {cit.url}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+
+        <div className={printing ? "print:hidden" : ""}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4" style={{ borderColor: "var(--rule-hairline)" }}>
           <div>
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center gap-1 text-[0.86rem] font-bold text-[var(--status-active)] no-underline hover:underline"
+              className="no-print inline-flex min-h-[44px] items-center gap-1 text-[0.86rem] font-bold text-[var(--status-active)] no-underline hover:underline"
             >
               <ChevronLeft className="h-4 w-4" strokeWidth={2} />
-              Back to triage board
+              {t.studio.backToBoard}
             </Link>
             <h1 className="font-display mt-1 text-[clamp(1.6rem,2.6vw,2.2rem)] font-bold tracking-[-0.025em] text-[var(--ink-primary)]">
               {session.case_code} — {session.title}
@@ -520,29 +688,69 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   : ` · Error band ±${session.telemetry.quality.estimated_error_deg.toFixed(0)}°`}
             </p>
           </div>
-          <span
-            className="font-mono-tabular rounded-[2px] border px-3 py-1.5 text-[0.78rem] font-semibold"
-            style={{
-              backgroundColor: isStop
-                ? "var(--status-stop-tint)"
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="copy-session-link-btn"
+              onClick={handleCopyLink}
+              className="no-print inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+              style={{ borderColor: "var(--rule-hairline)" }}
+            >
+              {copiedLink ? (
+                <Check className="h-3.5 w-3.5 text-[var(--status-safe)]" strokeWidth={2} />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.75} />
+              )}
+              <span>{copiedLink ? t.studio.copiedLink : t.studio.copyLink}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="print-session-btn"
+              onClick={handlePrint}
+              className="no-print inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+              style={{ borderColor: "var(--rule-hairline)" }}
+            >
+              <Printer className="h-3.5 w-3.5 text-[var(--ink-muted)]" strokeWidth={1.75} />
+              <span>{t.studio.printPdf}</span>
+            </button>
+            <span
+              className="font-mono-tabular rounded-[2px] border px-3 py-1.5 text-[0.78rem] font-semibold"
+              style={{
+                backgroundColor: isStop
+                  ? "var(--status-stop-tint)"
+                  : session.assessment.safety_status === "caution"
+                    ? "var(--status-drift-tint)"
+                    : "var(--status-safe-tint)",
+                borderColor: isStop
+                  ? "var(--status-stop)"
+                  : session.assessment.safety_status === "caution"
+                    ? "var(--status-drift)"
+                    : "var(--status-safe)",
+                color: isStop
+                  ? "var(--status-stop-ink)"
+                  : session.assessment.safety_status === "caution"
+                    ? "var(--status-drift-ink)"
+                    : "var(--status-safe)",
+              }}
+            >
+              {isStop
+                ? t.studio.statusStop
                 : session.assessment.safety_status === "caution"
-                  ? "var(--status-drift-tint)"
-                  : "var(--status-safe-tint)",
-              borderColor: isStop
-                ? "var(--status-stop)"
-                : session.assessment.safety_status === "caution"
-                  ? "var(--status-drift)"
-                  : "var(--status-safe)",
-              color: isStop
-                ? "var(--status-stop-ink)"
-                : session.assessment.safety_status === "caution"
-                  ? "var(--status-drift-ink)"
-                  : "var(--status-safe)",
-            }}
-          >
-            {isStop ? "SAFETY STOP" : session.assessment.safety_status.toUpperCase()}
-          </span>
+                  ? t.studio.statusCaution
+                  : t.studio.statusCleared}
+            </span>
+          </div>
         </div>
+
+        {!session.is_reference_case && (
+          <p
+            data-testid="save-session-link-banner"
+            className="no-print mt-4 rounded-[3px] border bg-[var(--tray-bg)] px-3.5 py-2.5 text-[0.84rem] text-[var(--ink-tray-muted)]"
+            style={{ borderColor: "var(--rule-hairline)" }}
+          >
+            {t.studio.saveLinkBanner}
+          </p>
+        )}
 
         <div className="mt-5 grid gap-7 lg:grid-cols-12">
           {/* LEFT STAGE (60%): Digital Goniometer + timeline + synced chart */}
@@ -558,11 +766,10 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
               >
                 <AlertOctagon className="h-9 w-9" strokeWidth={1.75} />
                 <h2 className="font-display mt-4 text-[1.8rem] font-bold leading-tight">
-                  Movement recording halted before GPU analysis
+                  {t.studio.stopPanelTitle}
                 </h2>
                 <p className="mt-3 max-w-[54ch] text-[1rem] leading-relaxed [text-wrap:pretty]">
-                  The deterministic safety check stopped this session because of acute symptoms.
-                  No video was uploaded to Nebius Object Storage, and 0 GPU seconds were billed.
+                  {t.studio.stopPanelBody}
                 </p>
                 <ul className="mt-5 list-disc space-y-2 border-t pl-5 pt-4 text-[0.92rem]" style={{ borderColor: "rgba(201,29,29,0.28)" }}>
                   {session.assessment.triggered_flags.map((flag) => (
@@ -577,19 +784,18 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   style={{ borderColor: "var(--status-stop)" }}
                 >
                   <p className="font-bold text-[var(--status-stop-ink)]">
-                    Call emergency services right now (e.g., 911 or local emergency number) if you
-                    notice:
+                    {t.studio.emergencyNowHeading}
                   </p>
                   <ul className="list-disc space-y-1 pl-5 leading-relaxed">
-                    {EMERGENCY_NOW_SIGNS.map((sign) => (
+                    {t.studio.emergencySigns.map((sign) => (
                       <li key={sign}>{sign}</li>
                     ))}
                   </ul>
                   <p className="border-t pt-2.5 text-[0.84rem] text-[var(--ink-muted)]" style={{ borderColor: "var(--rule-hairline)" }}>
                     <span className="font-bold text-[var(--ink-primary)]">
-                      Otherwise, arrange a prompt in-person clinic exam:
+                      {t.studio.clinicExamLead}
                     </span>{" "}
-                    use the referral actions on the right while keeping exercise paused.
+                    {t.studio.clinicExamBody}
                   </p>
                 </div>
               </div>
@@ -630,12 +836,10 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   02 VIDEO · READY
                 </p>
                 <h2 className="font-display mt-4 text-[1.65rem] font-bold leading-tight text-[var(--ink-primary)]">
-                  Safety check cleared — ready for your movement clip
+                  {t.studio.awaitingHeading}
                 </h2>
                 <p className="mt-2.5 max-w-[56ch] text-[0.95rem] leading-relaxed text-[var(--ink-muted)]">
-                  Upload a 15–30 second MP4 or MOV clip (up to 30&nbsp;MB). Files go directly via
-                  short-lived signed <code className="font-mono-tabular">PUT</code> URL with
-                  24-hour auto-delete expiry.
+                  {t.studio.awaitingSubcopy}
                 </p>
 
                 <ProtocolGuideCard
@@ -658,7 +862,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       style={{ borderColor: "var(--rule-strong)" }}
                     >
                       <Upload className="h-4 w-4 text-[var(--status-active)]" strokeWidth={2} />
-                      <span>Choose MP4 or MOV clip</span>
+                      <span>{t.studio.chooseClip}</span>
                     </label>
                     {selectedFile && (
                       <span className="font-mono-tabular text-[0.82rem] text-[var(--ink-muted)]">
@@ -766,7 +970,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         onClick={handleUpload}
                         className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        {uploading ? "Uploading clip..." : "Upload movement clip"}
+                        {uploading ? t.studio.uploadingClip : t.studio.uploadClip}
                       </button>
                     ) : (
                       <button
@@ -775,7 +979,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         onClick={handleStartAnalysis}
                         className="inline-flex min-h-[48px] cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-5 text-[0.92rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        {analyzing ? "Analyzing 3D pose..." : "Run 3D pose analysis"}
+                        {analyzing ? t.studio.analyzingPose : t.studio.runAnalysis}
                       </button>
                     )}
                     <Link
@@ -783,7 +987,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       className="inline-flex min-h-[48px] items-center justify-center rounded-[3px] border bg-[var(--plate-bg)] px-4 text-[0.9rem] font-bold text-[var(--ink-primary)] no-underline hover:bg-[var(--tray-bg)]"
                       style={{ borderColor: "var(--rule-strong)" }}
                     >
-                      Inspect Case A sample
+                      {t.studio.inspectCaseASample}
                     </Link>
                   </div>
                 </div>
@@ -955,7 +1159,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {deleting ? "Deleting..." : "Delete My Video & Data Now"}
+                {deleting ? t.studio.deletingBtn : t.studio.deleteBtn}
               </button>
             </div>
             {deleteError && (
@@ -1022,23 +1226,39 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
 
                 <div className="mt-5 border-t pt-4" style={{ borderColor: "var(--rule-hairline)" }}>
                   <h3 className="text-[0.82rem] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
-                    Clinician referral actions only
+                    {t.studio.referralActionsOnly}
                   </h3>
                   <p className="mt-1.5 text-[0.84rem] text-[var(--ink-muted)]">
-                    Exercise reminders and workouts are withheld on safety-stop sessions. Only
-                    clinician referral and appointment tools remain available.
+                    {t.studio.referralActionsDesc}
                   </p>
+                  <div className="mt-3">
+                    <label
+                      htmlFor="clinician-email-input"
+                      className="block text-[0.8rem] font-bold text-[var(--ink-primary)]"
+                    >
+                      {t.studio.clinicianEmailLabel}
+                    </label>
+                    <input
+                      id="clinician-email-input"
+                      type="email"
+                      value={recipientEmail}
+                      onChange={(e) => setRecipientEmail(e.target.value)}
+                      placeholder={t.studio.clinicianEmailPlaceholder}
+                      className="mt-1 min-h-[44px] w-full rounded-[3px] border bg-[var(--board-bg)] px-3 py-2 text-[0.86rem] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+                      style={{ borderColor: "var(--rule-hairline)" }}
+                    />
+                  </div>
                   <div className="mt-2.5 space-y-2">
                     {[
                       {
                         action: "clinician_booking" as const,
                         icon: Calendar,
-                        label: "Book in-person clinician evaluation",
+                        label: t.studio.bookEvaluation,
                       },
                       {
                         action: "clinician_referral_email" as const,
                         icon: Mail,
-                        label: "Email red-flag summary to clinician",
+                        label: t.studio.emailReferralSummary,
                       },
                     ].map((item) => (
                       <button
@@ -1181,9 +1401,9 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   style={{ borderColor: "var(--rule-strong)" }}
                 >
                   {[
-                    { id: "summary" as const, label: "Summary" },
-                    { id: "evidence" as const, label: "Evidence" },
-                    { id: "care" as const, label: "Care Plan" },
+                    { id: "summary" as const, label: t.studio.tabSummary },
+                    { id: "evidence" as const, label: t.studio.tabEvidence },
+                    { id: "care" as const, label: t.studio.tabCare },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -1312,22 +1532,18 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
 
                       <div>
                         <h2 className="font-display text-[1.2rem] font-bold">
-                          Recommended low-risk drills
+                          {t.studio.drillsHeading}
                         </h2>
                         <p className="mt-1 text-[0.84rem] text-[var(--ink-muted)]">
-                          Not sure how to do a drill? Expand{" "}
-                          <span className="font-semibold text-[var(--ink-primary)]">
-                            How to do this
-                          </span>{" "}
-                          below, stay at or under 3/10 discomfort, or bring the clinician
-                          questions to a PT.
+                          {t.studio.drillsHint}
                         </p>
                         <ul className="mt-3 divide-y border-y" style={{ borderColor: "var(--rule-hairline)" }}>
                           {session.assessment.drills.map((drill) => {
                             const isExpanded = Boolean(expandedDrills[drill.title]);
-                            const guide = getDrillGuide(
+                            const guide = getLocalizedDrillGuide(
                               drill.title,
                               session.telemetry.protocol_id,
+                              language,
                             );
                             const linkedCitation = session.assessment.citations.find(
                               (c) => c.id === drill.citation_id,
@@ -1350,7 +1566,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                                   onClick={() => toggleDrill(drill.title)}
                                   className="mt-2 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 text-[0.84rem] font-bold text-[var(--status-active)] hover:underline"
                                 >
-                                  <span>How to do this (3 steps) &amp; easier version</span>
+                                  <span>{t.studio.howToDoThis}</span>
                                   <ChevronDown
                                     className={`h-4 w-4 transition-transform duration-150 ${
                                       isExpanded ? "rotate-180" : ""
@@ -1374,12 +1590,12 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                                       style={{ borderColor: "var(--rule-hairline)" }}
                                     >
                                       <span className="font-bold text-[var(--ink-primary)]">
-                                        Easier version:{" "}
+                                        {t.studio.easierVersionLabel}{" "}
                                       </span>
                                       {guide.easierOption}
                                     </div>
                                     <p className="text-[0.82rem] font-semibold text-[var(--status-drift-ink)]">
-                                      Skip &amp; ask a clinician if: {guide.avoidIf}
+                                      {t.studio.skipAskClinicianLabel} {guide.avoidIf}
                                     </p>
                                     {linkedCitation && (
                                       <a
@@ -1388,7 +1604,9 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                                         rel="noreferrer"
                                         className="inline-flex min-h-[44px] items-center gap-1.5 font-bold text-[var(--status-active)] hover:underline"
                                       >
-                                        <span>Read illustrated guide on {linkedCitation.domain}</span>
+                                        <span>
+                                          {t.studio.readIllustratedPrefix} {linkedCitation.domain}
+                                        </span>
                                         <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
                                       </a>
                                     )}
@@ -1404,18 +1622,22 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           style={{ borderColor: "var(--rule-hairline)" }}
                         >
                           <h3 className="font-bold text-[var(--ink-primary)]">
-                            During &amp; next-day pain rule (24-hour check)
+                            {t.studio.painRuleHeading}
                           </h3>
                           <p>
-                            <span className="font-semibold text-[var(--ink-primary)]">During: </span>
-                            {PAIN_MONITORING_RULES.during}
+                            <span className="font-semibold text-[var(--ink-primary)]">
+                              {t.studio.painDuringLabel}{" "}
+                            </span>
+                            {t.studio.painDuring}
                           </p>
                           <p>
-                            <span className="font-semibold text-[var(--ink-primary)]">Next 24h: </span>
-                            {PAIN_MONITORING_RULES.nextDay}
+                            <span className="font-semibold text-[var(--ink-primary)]">
+                              {t.studio.painNextDayLabel}{" "}
+                            </span>
+                            {t.studio.painNextDay}
                           </p>
                           <p className="font-semibold text-[var(--status-drift-ink)]">
-                            {PAIN_MONITORING_RULES.scaleBack}
+                            {t.studio.painScaleBack}
                           </p>
                         </div>
                       </div>
@@ -1537,6 +1759,24 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         </div>
                       )}
 
+                      <div>
+                        <label
+                          htmlFor="clinician-email-input"
+                          className="block text-[0.82rem] font-bold text-[var(--ink-primary)]"
+                        >
+                          {t.studio.clinicianEmailLabel}
+                        </label>
+                        <input
+                          id="clinician-email-input"
+                          type="email"
+                          value={recipientEmail}
+                          onChange={(e) => setRecipientEmail(e.target.value)}
+                          placeholder={t.studio.clinicianEmailPlaceholder}
+                          className="mt-1 min-h-[44px] w-full rounded-[3px] border bg-[var(--plate-bg)] px-3 py-2 text-[0.86rem] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+                          style={{ borderColor: "var(--rule-hairline)" }}
+                        />
+                      </div>
+
                       <label className="flex min-h-[44px] cursor-pointer items-start gap-2.5 text-[0.84rem] text-[var(--ink-primary)]">
                         <input
                           id="skeleton-only-toggle"
@@ -1545,9 +1785,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           onChange={(e) => setSkeletonOnly(e.target.checked)}
                           className="mt-0.5 h-5 w-5 accent-[#116149]"
                         />
-                        <span>
-                          Skeleton-only clinician email (excludes raw home background video)
-                        </span>
+                        <span>{t.studio.skeletonOnlyLabel}</span>
                       </label>
 
                       <button
@@ -1562,7 +1800,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         }
                         className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[3px] bg-[var(--status-active)] px-4 text-[0.9rem] font-bold text-white transition-colors duration-150 hover:bg-[var(--status-active-hover)] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        {careBusy ? "Dispatching care actions..." : "Run all 3 care actions"}
+                        {careBusy ? t.studio.dispatchingCare : t.studio.runAll3Care}
                       </button>
 
                       <div className="space-y-2.5">
@@ -1570,17 +1808,17 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                           {
                             action: "calendar_schedule" as const,
                             icon: Calendar,
-                            label: "Schedule daily reminders (Google Calendar)",
+                            label: t.studio.scheduleCalendar,
                           },
                           {
                             action: "notion_log" as const,
                             icon: FileText,
-                            label: "Log ROM recovery tracker (Notion)",
+                            label: t.studio.logNotion,
                           },
                           {
                             action: "gmail_report" as const,
                             icon: Mail,
-                            label: "Email skeleton-only clinician report (Gmail)",
+                            label: t.studio.emailGmailReport,
                           },
                         ].map((item) => (
                           <button
@@ -1675,6 +1913,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
               </div>
             )}
           </aside>
+        </div>
         </div>
       </main>
 
