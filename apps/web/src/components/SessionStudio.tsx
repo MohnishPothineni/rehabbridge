@@ -481,6 +481,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const videoUrl = session.telemetry.video_url ?? null;
   const skeletonVideoUrl = session.telemetry.skeleton_video_url ?? null;
   const [videoViewMode, setVideoViewMode] = useState<"original" | "skeleton">("original");
+  const [stageViewMode, setStageViewMode] = useState<"2d" | "3d">("2d");
   const activeVideoUrl =
     videoViewMode === "skeleton" && skeletonVideoUrl ? skeletonVideoUrl : videoUrl;
   const isStop = session.assessment.red_flag_override;
@@ -543,7 +544,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     }
 
     let rafId = 0;
-    const videoEl = activeVideoUrl ? videoRef.current : null;
+    const videoEl = stageViewMode === "2d" && activeVideoUrl ? videoRef.current : null;
     if (videoEl) {
       void videoEl.play().catch(() => {
         setPlaying(false);
@@ -576,7 +577,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
     };
     rafId = requestAnimationFrame(tickSynthetic);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, duration, activeVideoUrl]);
+  }, [playing, duration, activeVideoUrl, stageViewMode]);
 
   useEffect(() => {
     if (isStop || duration <= 0) return;
@@ -1415,6 +1416,16 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                   isSyntheticDemo={session.is_synthetic_demo}
                   isSkeletonPreview={videoViewMode === "skeleton" && Boolean(skeletonVideoUrl)}
                   skeletonBadgeLabel={t.studio.skeletonBadge}
+                  stageViewMode={stageViewMode}
+                  mannequinBadgeLabel={t.studio.mannequinBadge}
+                  mannequinFooterLabel={t.studio.mannequinFooter}
+                  viewLabels={{
+                    front: t.guide.viewFront,
+                    threeQuarter: t.guide.viewThreeQuarter,
+                    side: t.guide.viewSide,
+                    dragHint: t.guide.dragToOrbit,
+                    phoneTag: t.guide.phonePositionTag,
+                  }}
                   onVideoTimeUpdate={(t) => {
                     currentTimeRef.current = t;
                     setCurrentTime(t);
@@ -1473,6 +1484,67 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <div className="mr-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[0.78rem] font-semibold text-[var(--ink-muted)]">
+                      {t.studio.stageViewLabel}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="stage-mode-2d"
+                      aria-pressed={stageViewMode === "2d"}
+                      onClick={() => {
+                        setPlaying(false);
+                        const savedTime = currentTimeRef.current;
+                        setStageViewMode("2d");
+                        requestAnimationFrame(() => {
+                          if (videoRef.current) videoRef.current.currentTime = savedTime;
+                        });
+                      }}
+                      className="min-h-[44px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
+                      style={{
+                        borderColor:
+                          stageViewMode === "2d"
+                            ? "var(--status-active)"
+                            : "var(--rule-hairline)",
+                        backgroundColor:
+                          stageViewMode === "2d"
+                            ? "var(--status-active-tint)"
+                            : "var(--plate-bg)",
+                        color:
+                          stageViewMode === "2d"
+                            ? "var(--status-active)"
+                            : "var(--ink-muted)",
+                      }}
+                    >
+                      {t.studio.stageMode2d}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="stage-mode-3d"
+                      aria-pressed={stageViewMode === "3d"}
+                      onClick={() => {
+                        setPlaying(false);
+                        setStageViewMode("3d");
+                      }}
+                      className="min-h-[44px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
+                      style={{
+                        borderColor:
+                          stageViewMode === "3d"
+                            ? "var(--status-active)"
+                            : "var(--rule-hairline)",
+                        backgroundColor:
+                          stageViewMode === "3d"
+                            ? "var(--status-active-tint)"
+                            : "var(--plate-bg)",
+                        color:
+                          stageViewMode === "3d"
+                            ? "var(--status-active)"
+                            : "var(--ink-muted)",
+                      }}
+                    >
+                      {t.studio.stageMode3d}
+                    </button>
+                  </div>
                   {videoUrl && skeletonVideoUrl && (
                     <div className="mr-2 flex flex-wrap items-center gap-1.5">
                       <span className="text-[0.78rem] font-semibold text-[var(--ink-muted)]">
@@ -1481,10 +1553,11 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       <button
                         type="button"
                         data-testid="video-mode-original"
-                        aria-pressed={videoViewMode === "original"}
+                        aria-pressed={stageViewMode === "2d" && videoViewMode === "original"}
                         onClick={() => {
                           setPlaying(false);
                           const savedTime = currentTimeRef.current;
+                          setStageViewMode("2d");
                           setVideoViewMode("original");
                           requestAnimationFrame(() => {
                             if (videoRef.current) videoRef.current.currentTime = savedTime;
@@ -1493,15 +1566,15 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         className="min-h-[44px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
                         style={{
                           borderColor:
-                            videoViewMode === "original"
+                            stageViewMode === "2d" && videoViewMode === "original"
                               ? "var(--status-active)"
                               : "var(--rule-hairline)",
                           backgroundColor:
-                            videoViewMode === "original"
+                            stageViewMode === "2d" && videoViewMode === "original"
                               ? "var(--status-active-tint)"
                               : "var(--plate-bg)",
                           color:
-                            videoViewMode === "original"
+                            stageViewMode === "2d" && videoViewMode === "original"
                               ? "var(--status-active)"
                               : "var(--ink-muted)",
                         }}
@@ -1511,10 +1584,11 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                       <button
                         type="button"
                         data-testid="video-mode-skeleton"
-                        aria-pressed={videoViewMode === "skeleton"}
+                        aria-pressed={stageViewMode === "2d" && videoViewMode === "skeleton"}
                         onClick={() => {
                           setPlaying(false);
                           const savedTime = currentTimeRef.current;
+                          setStageViewMode("2d");
                           setVideoViewMode("skeleton");
                           requestAnimationFrame(() => {
                             if (videoRef.current) videoRef.current.currentTime = savedTime;
@@ -1523,15 +1597,15 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                         className="min-h-[44px] cursor-pointer rounded-[3px] border px-3 text-[0.82rem] font-bold transition-colors duration-150"
                         style={{
                           borderColor:
-                            videoViewMode === "skeleton"
+                            stageViewMode === "2d" && videoViewMode === "skeleton"
                               ? "var(--status-active)"
                               : "var(--rule-hairline)",
                           backgroundColor:
-                            videoViewMode === "skeleton"
+                            stageViewMode === "2d" && videoViewMode === "skeleton"
                               ? "var(--status-active-tint)"
                               : "var(--plate-bg)",
                           color:
-                            videoViewMode === "skeleton"
+                            stageViewMode === "2d" && videoViewMode === "skeleton"
                               ? "var(--status-active)"
                               : "var(--ink-muted)",
                         }}

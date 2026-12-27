@@ -55,6 +55,11 @@ export interface UiStrings {
     recordingTips: [string, string, string];
     unsureHeading: string;
     check24h: string;
+    viewFront: string;
+    viewThreeQuarter: string;
+    viewSide: string;
+    dragToOrbit: string;
+    phonePositionTag: string;
   };
   studio: {
     backToBoard: string;
@@ -127,6 +132,11 @@ export interface UiStrings {
     videoOriginal: string;
     videoSkeleton: string;
     skeletonBadge: string;
+    stageViewLabel: string;
+    stageMode2d: string;
+    stageMode3d: string;
+    mannequinBadge: string;
+    mannequinFooter: string;
   };
   notFound: {
     title: string;
@@ -225,6 +235,11 @@ const EN: UiStrings = {
     unsureHeading: "Unsure or unsteady?",
     check24h:
       "24-hour check: if joint pain or swelling is worse tomorrow, pause and check with a clinician.",
+    viewFront: "Front",
+    viewThreeQuarter: "3/4",
+    viewSide: "Side",
+    dragToOrbit: "Drag to orbit",
+    phonePositionTag: "PHONE",
   },
   studio: {
     backToBoard: "Back to triage board",
@@ -318,6 +333,11 @@ const EN: UiStrings = {
     videoOriginal: "Original clip",
     videoSkeleton: "Skeleton-only preview",
     skeletonBadge: "Skeleton-only preview · no home background",
+    stageViewLabel: "View:",
+    stageMode2d: "2D Overlay",
+    stageMode3d: "3D Mannequin",
+    mannequinBadge: "Angle-driven 3D mannequin",
+    mannequinFooter: "Drag to orbit · Angle-driven 3D model",
   },
   notFound: {
     title: "Screening session unavailable",
@@ -418,6 +438,11 @@ const ES: UiStrings = {
     unsureHeading: "¿Inseguro o inestable?",
     check24h:
       "Control de 24 h: si el dolor o la hinchazón empeoran mañana, haga una pausa y consulte a un clínico.",
+    viewFront: "Frente",
+    viewThreeQuarter: "3/4",
+    viewSide: "Perfil",
+    dragToOrbit: "Arrastrar para girar",
+    phonePositionTag: "TELÉFONO",
   },
   studio: {
     backToBoard: "Volver al tablero",
@@ -511,6 +536,11 @@ const ES: UiStrings = {
     videoOriginal: "Clip original",
     videoSkeleton: "Vista solo esqueleto",
     skeletonBadge: "Vista solo esqueleto · sin fondo doméstico",
+    stageViewLabel: "Vista:",
+    stageMode2d: "Vista 2D",
+    stageMode3d: "Maniquí 3D",
+    mannequinBadge: "Maniquí 3D guiado por ángulos",
+    mannequinFooter: "Arrastrar para girar · Modelo 3D por ángulos",
   },
   notFound: {
     title: "Sesión de evaluación no disponible",
@@ -611,6 +641,11 @@ const FR: UiStrings = {
     unsureHeading: "Incertain ou instable ?",
     check24h:
       "Contrôle 24 h : si la douleur ou le gonflement augmente demain, faites une pause et consultez.",
+    viewFront: "Face",
+    viewThreeQuarter: "3/4",
+    viewSide: "Profil",
+    dragToOrbit: "Glisser pour pivoter",
+    phonePositionTag: "TÉLÉPHONE",
   },
   studio: {
     backToBoard: "Retour au tableau",
@@ -704,6 +739,11 @@ const FR: UiStrings = {
     videoOriginal: "Clip original",
     videoSkeleton: "Aperçu squelette seul",
     skeletonBadge: "Aperçu squelette seul · sans décor domestique",
+    stageViewLabel: "Vue :",
+    stageMode2d: "Vue 2D",
+    stageMode3d: "Mannequin 3D",
+    mannequinBadge: "Mannequin 3D piloté par angles",
+    mannequinFooter: "Glisser pour pivoter · Modèle 3D par angles",
   },
   notFound: {
     title: "Séance d'évaluation introuvable",
@@ -804,6 +844,11 @@ const HI: UiStrings = {
     unsureHeading: "असुरक्षित या अस्थिर लग रहा है?",
     check24h:
       "24-घंटे जाँच: यदि कल जोड़ों का दर्द या सूजन बढ़े, तो रोकें और चिकित्सक से सलाह लें।",
+    viewFront: "सामने",
+    viewThreeQuarter: "3/4",
+    viewSide: "साइड",
+    dragToOrbit: "घुमाने के लिए खींचें",
+    phonePositionTag: "फ़ोन",
   },
   studio: {
     backToBoard: "मुख्य बोर्ड पर लौटें",
@@ -897,6 +942,11 @@ const HI: UiStrings = {
     videoOriginal: "मूल क्लिप",
     videoSkeleton: "केवल स्केलेटन पूर्वावलोकन",
     skeletonBadge: "केवल स्केलेटन · घर की पृष्ठभूमि नहीं",
+    stageViewLabel: "दृश्य:",
+    stageMode2d: "2D ओवरले",
+    stageMode3d: "3D मॉडल",
+    mannequinBadge: "कोण-आधारित 3D मॉडल",
+    mannequinFooter: "घुमाने के लिए खींचें · कोण-आधारित 3D मॉडल",
   },
   notFound: {
     title: "स्क्रीनिंग सत्र उपलब्ध नहीं है",
@@ -997,6 +1047,11 @@ const AR: UiStrings = {
     unsureHeading: "غير متأكد أو غير متوازن؟",
     check24h:
       "فحص 24 ساعة: إذا زاد الألم أو التورّم غداً، توقف واستشر طبيباً.",
+    viewFront: "أمامي",
+    viewThreeQuarter: "3/4",
+    viewSide: "جانبي",
+    dragToOrbit: "اسحب للتدوير",
+    phonePositionTag: "الهاتف",
   },
   studio: {
     backToBoard: "العودة إلى اللوحة",
@@ -1090,6 +1145,11 @@ const AR: UiStrings = {
     videoOriginal: "المقطع الأصلي",
     videoSkeleton: "معاينة الهيكل العظمي فقط",
     skeletonBadge: "معاينة الهيكل العظمي فقط · بدون خلفية المنزل",
+    stageViewLabel: "العرض:",
+    stageMode2d: "عرض 2D",
+    stageMode3d: "مجسّم 3D",
+    mannequinBadge: "مجسّم 3D مدفوع بالزوايا",
+    mannequinFooter: "اسحب للتدوير · نموذج 3D بالزوايا",
   },
   notFound: {
     title: "جلسة الفحص غير متوفرة",

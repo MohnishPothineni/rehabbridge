@@ -1,6 +1,7 @@
 "use client";
 
 import type { PoseFrame, PoseMetrics, ProtocolId } from "@/lib/types";
+import { Mannequin3DViewport } from "./Mannequin3DViewport";
 
 interface GoniometerCanvasProps {
   protocolId: ProtocolId;
@@ -16,6 +17,16 @@ interface GoniometerCanvasProps {
   isSyntheticDemo?: boolean;
   isSkeletonPreview?: boolean;
   skeletonBadgeLabel?: string;
+  stageViewMode?: "2d" | "3d";
+  mannequinBadgeLabel?: string;
+  mannequinFooterLabel?: string;
+  viewLabels?: {
+    front: string;
+    threeQuarter: string;
+    side: string;
+    dragHint: string;
+    phoneTag: string;
+  };
   onVideoTimeUpdate?: (timeSec: number) => void;
   onVideoEnded?: () => void;
 }
@@ -90,6 +101,10 @@ export function GoniometerCanvas({
   isSyntheticDemo = true,
   isSkeletonPreview = false,
   skeletonBadgeLabel,
+  stageViewMode = "2d",
+  mannequinBadgeLabel,
+  mannequinFooterLabel,
+  viewLabels,
   onVideoTimeUpdate,
   onVideoEnded,
 }: GoniometerCanvasProps) {
@@ -247,11 +262,13 @@ export function GoniometerCanvas({
         style={{ borderColor: "var(--rule-hairline)" }}
       >
         <span className="font-mono-tabular rounded-[2px] border border-[var(--rule-hairline)] bg-[var(--tray-bg)] px-2 py-0.5 text-[0.75rem] font-semibold text-[var(--ink-primary)]">
-          {isSkeletonPreview && videoUrl
-            ? skeletonBadgeLabel ?? "Skeleton-only preview · no home background"
-            : videoUrl && !isSyntheticDemo
-              ? "Live video · 3D overlay"
-              : "Synthetic demo"}
+          {stageViewMode === "3d"
+            ? mannequinBadgeLabel ?? "Angle-driven 3D mannequin"
+            : isSkeletonPreview && videoUrl
+              ? skeletonBadgeLabel ?? "Skeleton-only preview · no home background"
+              : videoUrl && !isSyntheticDemo
+                ? "Live video · 3D overlay"
+                : "Synthetic demo"}
         </span>
         <span
           data-testid="goniometer-delta-pill"
@@ -268,7 +285,25 @@ export function GoniometerCanvas({
         </span>
       </div>
 
-      {/* Video backdrop (when available) + pure geometric SVG measurement overlay */}
+      {/* 3D mannequin stage OR video backdrop + pure geometric SVG measurement overlay */}
+      {stageViewMode === "3d" ? (
+        <div className="w-full bg-[#F9FAFC]">
+          <Mannequin3DViewport
+            mode="studio"
+            protocolId={protocolId}
+            frame={frame}
+            metrics={metrics}
+            estimatedErrorDeg={estimatedErrorDeg}
+            showGoniometer={showGoniometer}
+            showLandmarks={showLandmarks}
+            showRefBand={showRefBand}
+            isDrift={isDrift}
+            activeAngleDeg={activeSideAngle}
+            ariaLabel={`Interactive 3D mannequin showing ${metrics.primary_metric_label}: left ${primaryLeft.toFixed(1)} degrees, right ${primaryRight.toFixed(1)} degrees`}
+            viewLabels={viewLabels}
+          />
+        </div>
+      ) : (
       <div
         className={`relative w-full aspect-[520/330] ${compact ? "" : "max-h-[340px]"} ${
           videoUrl ? "bg-[#101418]" : "bg-[#F9FAFC]"
@@ -479,13 +514,18 @@ export function GoniometerCanvas({
         </svg>
         )}
       </div>
+      )}
 
       {/* Crisp HTML bottom calibration bar */}
       <div
         className="font-mono-tabular flex flex-wrap items-center justify-between gap-2 border-t bg-[var(--plate-bg)] px-3 py-1.5 text-[0.75rem] text-[var(--ink-tray-muted)]"
         style={{ borderColor: "var(--rule-hairline)" }}
       >
-        <span>Floor plane · 3D projection</span>
+        <span>
+          {stageViewMode === "3d"
+            ? mannequinFooterLabel ?? "Drag to orbit · Angle-driven 3D model"
+            : "Floor plane · 3D projection"}
+        </span>
         <span>
           Conf {conf.toFixed(2)} · ±{estimatedErrorDeg.toFixed(0)}°
         </span>
