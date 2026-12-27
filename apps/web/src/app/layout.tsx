@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Atkinson_Hyperlegible, Barlow, Overpass_Mono } from "next/font/google";
 import { AccessibilityProvider } from "@/components/AccessibilityProvider";
+import { VoiceAssistantProvider } from "@/components/VoiceAssistantProvider";
 import "./globals.css";
 
 const barlow = Barlow({
@@ -41,7 +42,9 @@ export default function RootLayout({
       className={`${barlow.variable} ${atkinson.variable} ${overpassMono.variable}`}
     >
       <body>
-        <AccessibilityProvider>{children}</AccessibilityProvider>
+        <AccessibilityProvider>
+          <VoiceAssistantProvider>{children}</VoiceAssistantProvider>
+        </AccessibilityProvider>
       </body>
     </html>
   );

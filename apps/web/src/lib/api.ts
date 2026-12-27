@@ -5,11 +5,16 @@ import type {
   ComposioAuthorizeRequest,
   ComposioAuthorizeResponse,
   DeleteSessionResponse,
+  LanguageCode,
   RedFlagIntake,
   ReferenceCaseSummary,
   SessionDetail,
   UploadUrlRequest,
   UploadUrlResponse,
+  VoiceCapabilitiesResponse,
+  VoiceCommandRequest,
+  VoiceCommandResponse,
+  VoiceSttResponse,
 } from "./types";
 
 const API_BASE =
@@ -235,4 +240,83 @@ export async function authorizeComposioToolkit(
     throw new Error(message);
   }
   return (await res.json()) as ComposioAuthorizeResponse;
+}
+
+export async function sendVoiceCommand(
+  req: VoiceCommandRequest,
+): Promise<VoiceCommandResponse> {
+  const res = await fetch(`${API_BASE}/api/voice/command`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    let message = `Voice command failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as VoiceCommandResponse;
+}
+
+export async function fetchVoiceCapabilities(): Promise<VoiceCapabilitiesResponse> {
+  try {
+    const res = await fetch(`${API_BASE}/api/voice/capabilities`, {
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as VoiceCapabilitiesResponse;
+  } catch {
+    return {
+      speech_backend: "browser_fallback",
+      stt_model: "browser_web_speech",
+      tts_model: "browser_speech_synthesis",
+      llm_model: "local_voice_fallback",
+      gpu_speech_configured: false,
+    };
+  }
+}
+
+export async function transcribeVoiceAudio(
+  blob: Blob,
+  language: LanguageCode,
+): Promise<VoiceSttResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/voice/stt?language=${encodeURIComponent(language)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": blob.type || "audio/webm" },
+      body: blob,
+    },
+  );
+  if (!res.ok) {
+    let message = `Speech transcription failed (${res.status}).`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) message = body.detail;
+    } catch {
+      // Keep default status message.
+    }
+    throw new Error(message);
+  }
+  return (await res.json()) as VoiceSttResponse;
+}
+
+export async function synthesizeVoiceAudio(
+  text: string,
+  language: LanguageCode,
+): Promise<Blob> {
+  const res = await fetch(`${API_BASE}/api/voice/tts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, language }),
+  });
+  if (!res.ok) {
+    throw new Error(`Speech synthesis failed (${res.status}).`);
+  }
+  return await res.blob();
 }

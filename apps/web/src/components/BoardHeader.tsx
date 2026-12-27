@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, Globe } from "lucide-react";
+import { Activity, Globe, Mic } from "lucide-react";
 import { useAccessibility } from "./AccessibilityProvider";
+import { useVoiceAssistant } from "./VoiceAssistantProvider";
+import { VoiceControlStrip } from "./VoiceControlStrip";
 import { getUiStrings } from "@/lib/i18n";
 import type { LanguageCode } from "@/lib/types";
 
@@ -38,30 +40,32 @@ export function BoardHeader({
   traceButtonRef,
 }: BoardHeaderProps) {
   const { largeText, toggleLargeText, language, setLanguage } = useAccessibility();
+  const { voiceOpen, listening, toggleVoiceOpen } = useVoiceAssistant();
   const t = getUiStrings(language);
   const STATIONS = STATION_IDS.map((s, idx) => ({ ...s, label: t.stations[idx] }));
 
   return (
+    <div className="no-print sticky top-0 z-30">
     <header
-      className="no-print sticky top-0 z-30 border-b-[1.5px] bg-[var(--board-bg)]"
+      className="border-b-[1.5px] bg-[var(--board-bg)]"
       style={{ borderColor: "var(--rule-strong)" }}
     >
-      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-1 px-2 sm:gap-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex min-h-[44px] items-center gap-2 whitespace-nowrap text-[var(--ink-primary)] no-underline"
+          className="flex min-h-[44px] items-center gap-1.5 whitespace-nowrap text-[var(--ink-primary)] no-underline sm:gap-2"
         >
           <span
-            className="flex h-7 w-7 items-center justify-center rounded-[3px] border-[1.5px]"
+            className="flex h-6 w-6 items-center justify-center rounded-[3px] border-[1.5px] sm:h-7 sm:w-7"
             style={{
               borderColor: "var(--rule-strong)",
               backgroundColor: "var(--plate-bg)",
             }}
             aria-hidden="true"
           >
-            <Activity className="h-4 w-4 text-[var(--status-active)]" strokeWidth={2} />
+            <Activity className="h-3.5 w-3.5 text-[var(--status-active)] sm:h-4 sm:w-4" strokeWidth={2} />
           </span>
-          <span className="font-display text-[1.15rem] font-bold tracking-[-0.02em]">
+          <span className="font-display text-[1rem] font-bold tracking-[-0.02em] sm:text-[1.15rem]">
             RehabBridge
           </span>
         </Link>
@@ -129,14 +133,14 @@ export function BoardHeader({
           <span className="ml-1 hidden sm:inline">{STATIONS[activeStation - 1].label}</span>
         </span>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {onOpenTrace && (
             <button
               ref={traceButtonRef}
               type="button"
               onClick={onOpenTrace}
               aria-expanded={traceOpen}
-              className="font-mono-tabular min-h-[44px] cursor-pointer whitespace-nowrap rounded-[3px] border px-2 text-[0.78rem] font-medium transition-colors duration-150 sm:px-3"
+              className="font-mono-tabular min-h-[44px] cursor-pointer whitespace-nowrap rounded-[3px] border px-2 text-[0.75rem] font-medium transition-colors duration-150 sm:px-3 sm:text-[0.78rem]"
               style={{
                 borderColor: traceOpen ? "var(--status-active)" : "var(--rule-strong)",
                 backgroundColor: traceOpen ? "var(--status-active)" : "var(--plate-bg)",
@@ -150,9 +154,35 @@ export function BoardHeader({
 
           <button
             type="button"
+            data-testid="voice-toggle-btn"
+            aria-expanded={voiceOpen}
+            aria-label={t.voice.toggleLabel}
+            onClick={toggleVoiceOpen}
+            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[3px] border px-2 text-[0.78rem] font-bold transition-colors duration-150 sm:px-2.5 sm:text-[0.8rem]"
+            style={{
+              borderColor: voiceOpen || listening ? "var(--status-active)" : "var(--rule-hairline)",
+              backgroundColor: listening
+                ? "var(--status-active)"
+                : voiceOpen
+                  ? "var(--status-active-tint)"
+                  : "var(--plate-bg)",
+              color: listening
+                ? "#FFFFFF"
+                : voiceOpen
+                  ? "var(--status-active)"
+                  : "var(--ink-primary)",
+            }}
+            title={t.voice.stripLabel}
+          >
+            <Mic className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+            <span className="hidden sm:inline">{t.voice.toggleLabel}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={toggleLargeText}
             aria-pressed={largeText}
-            className="min-h-[44px] cursor-pointer whitespace-nowrap rounded-[3px] border px-2 text-[0.78rem] font-bold transition-colors duration-150 sm:px-2.5 sm:text-[0.8rem]"
+            className="min-h-[44px] cursor-pointer whitespace-nowrap rounded-[3px] border px-1.5 text-[0.75rem] font-bold transition-colors duration-150 sm:px-2.5 sm:text-[0.8rem]"
             style={{
               borderColor: largeText ? "var(--status-active)" : "var(--rule-hairline)",
               backgroundColor: largeText ? "var(--status-active-tint)" : "var(--plate-bg)",
@@ -182,5 +212,7 @@ export function BoardHeader({
         </div>
       </div>
     </header>
+    <VoiceControlStrip />
+    </div>
   );
 }

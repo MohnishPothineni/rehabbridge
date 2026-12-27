@@ -275,3 +275,58 @@ class ComposioAuthorizeResponse(BaseModel):
     user_id: str
     redirect_url: str
     is_demo_preview: bool = False
+
+
+class VoicePageContext(BaseModel):
+    route: Literal["home", "session", "other"] = "home"
+    session_id: Optional[str] = None
+    protocol_id: Optional[str] = None
+    safety_status: Optional[str] = None
+    red_flag_override: bool = False
+    active_tab: Optional[str] = None
+    has_uploaded_clip: bool = False
+    has_analysis: bool = False
+    has_skeleton_video: bool = False
+    is_reference_case: bool = False
+    pending_delete_confirmation: bool = False
+    language: LanguageCode = "en"
+
+
+class VoiceCommandRequest(BaseModel):
+    transcript: str = Field(min_length=1, max_length=1000)
+    language: LanguageCode = "en"
+    context: VoicePageContext = Field(default_factory=VoicePageContext)
+
+
+class VoiceToolCall(BaseModel):
+    name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class VoiceCommandResponse(BaseModel):
+    spoken_reply: str
+    tool_calls: list[VoiceToolCall] = Field(default_factory=list)
+    model: str
+    used_fallback: bool = False
+    requires_confirmation: bool = False
+
+
+class VoiceCapabilitiesResponse(BaseModel):
+    speech_backend: Literal["nebius_nvidia_gpu", "browser_fallback"]
+    stt_model: str
+    tts_model: str
+    llm_model: str
+    gpu_speech_configured: bool
+
+
+class VoiceTtsRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+    language: LanguageCode = "en"
+
+
+class VoiceSttResponse(BaseModel):
+    transcript: str
+    language: LanguageCode
+    backend: str
+    model: str
+    latency_ms: int

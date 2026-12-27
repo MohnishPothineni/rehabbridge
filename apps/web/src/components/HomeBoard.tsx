@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,10 +13,17 @@ import {
 import { useAccessibility } from "./AccessibilityProvider";
 import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
+import { useVoicePageTools } from "./VoiceAssistantProvider";
 import { createSession } from "@/lib/api";
 import { getLocalizedProtocolGuide } from "@/lib/exercise-guides";
 import { getUiStrings } from "@/lib/i18n";
-import type { ProtocolId, ReferenceCaseSummary, SessionDetail } from "@/lib/types";
+import type {
+  ProtocolId,
+  ReferenceCaseSummary,
+  SessionDetail,
+  VoicePageContext,
+  VoiceToolCall,
+} from "@/lib/types";
 
 interface HomeBoardProps {
   cases: ReferenceCaseSummary[];
@@ -99,6 +106,33 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const intakeRef = useRef({
+    protocolId,
+    ageBand,
+    acutePop,
+    nerveSymptoms,
+    calfSwelling,
+    postOp,
+    dizzinessOrChestPain,
+    painScore,
+    consent,
+    intakeNote,
+    language,
+  });
+  intakeRef.current = {
+    protocolId,
+    ageBand,
+    acutePop,
+    nerveSymptoms,
+    calfSwelling,
+    postOp,
+    dizzinessOrChestPain,
+    painScore,
+    consent,
+    intakeNote,
+    language,
+  };
+
   const triggeredFlags: string[] = [];
   if (acutePop) triggeredFlags.push(t.home.flagPop);
   if (nerveSymptoms) triggeredFlags.push(t.home.flagNerve);
@@ -108,23 +142,23 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
   if (painScore >= 7) triggeredFlags.push(`${t.home.painLevel}: ${painScore}/10 (>= 7)`);
   const isStopped = triggeredFlags.length > 0;
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const submitIntake = async () => {
+    const cur = intakeRef.current;
     setSubmitError(null);
     setSubmitting(true);
     try {
       const created = await createSession({
-        protocol_id: protocolId,
-        language,
-        age_band: ageBand,
-        pain_score: painScore,
-        acute_trauma_or_pop: acutePop,
-        radiating_nerve_symptoms: nerveSymptoms,
-        calf_swelling_or_warmth: calfSwelling,
-        unapproved_post_op: postOp,
-        dizziness_or_chest_pain: dizzinessOrChestPain,
-        patient_note: intakeNote.trim(),
-        consent_24h_delete: consent,
+        protocol_id: cur.protocolId,
+        language: cur.language,
+        age_band: cur.ageBand,
+        pain_score: cur.painScore,
+        acute_trauma_or_pop: cur.acutePop,
+        radiating_nerve_symptoms: cur.nerveSymptoms,
+        calf_swelling_or_warmth: cur.calfSwelling,
+        unapproved_post_op: cur.postOp,
+        dizziness_or_chest_pain: cur.dizzinessOrChestPain,
+        patient_note: cur.intakeNote.trim(),
+        consent_24h_delete: cur.consent,
       });
       router.push(`/session/${created.id}`);
     } catch (err) {
@@ -136,6 +170,90 @@ export function HomeBoard({ cases, heroCase, dataSource }: HomeBoardProps) {
       setSubmitting(false);
     }
   };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    await submitIntake();
+  };
+
+  const voiceContext = useMemo<VoicePageContext>(
+    () => ({
+      route: "home",
+      protocol_id: protocolId,
+      safety_status: isStopped ? "stop" : "cleared",
+      red_flag_override: isStopped,
+      language,
+    }),
+    [isStopped, language, protocolId],
+  );
+
+  useVoicePageTools(voiceContext, async (tool: VoiceToolCall) => {
+    const args = tool.arguments;
+    if (tool.name === "select_protocol") {
+      const next = String(args.protocol_id ?? "") as ProtocolId;
+      if (
+        next === "knee_mini_squat" ||
+        next === "shoulder_abduction" ||
+        next === "sit_to_stand_5x" ||
+        next === "balance_hold"
+      ) {
+        intakeRef.current.protocolId = next;
+        setProtocolId(next);
+      }
+    } else if (tool.name === "set_age_band") {
+      const band = String(args.age_band ?? "") as "18-34" | "35-49" | "50-64" | "65+";
+      if (band === "18-34" || band === "35-49" || band === "50-64" || band === "65+") {
+        intakeRef.current.ageBand = band;
+        setAgeBand(band);
+      }
+    } else if (tool.name === "set_pain_score") {
+      const score = Math.max(0, Math.min(10, Number(args.score ?? 0)));
+      intakeRef.current.painScore = score;
+      setPainScore(score);
+      setSubmitError(null);
+    } else if (tool.name === "set_red_flag") {
+      const flag = String(args.flag ?? "");
+      const val = Boolean(args.value);
+      setSubmitError(null);
+      if (flag === "acute_trauma_or_pop") {
+        intakeRef.current.acutePop = val;
+        setAcutePop(val);
+      } else if (flag === "radiating_nerve_symptoms") {
+        intakeRef.current.nerveSymptoms = val;
+        setNerveSymptoms(val);
+      } else if (flag === "calf_swelling_or_warmth") {
+        intakeRef.current.calfSwelling = val;
+        setCalfSwelling(val);
+      } else if (flag === "unapproved_post_op") {
+        intakeRef.current.postOp = val;
+        setPostOp(val);
+      } else if (flag === "dizziness_or_chest_pain") {
+        intakeRef.current.dizzinessOrChestPain = val;
+        setDizzinessOrChestPain(val);
+      }
+    } else if (tool.name === "set_patient_note") {
+      const note = String(args.note ?? "");
+      intakeRef.current.intakeNote = note;
+      setIntakeNote(note);
+    } else if (tool.name === "set_consent_24h") {
+      const accepted = Boolean(args.accepted);
+      intakeRef.current.consent = accepted;
+      setConsent(accepted);
+      setSubmitError(null);
+    } else if (tool.name === "submit_safety_check") {
+      await submitIntake();
+    } else if (tool.name === "read_aloud") {
+      const scope = String(args.scope ?? "page_summary");
+      const guide = getLocalizedProtocolGuide(intakeRef.current.protocolId, intakeRef.current.language);
+      if (scope === "protocol_guide") {
+        return `${guide.plainLabel}. ${guide.repsAndPace}. ${guide.steps.join(" ")} ${guide.cameraSetup} ${guide.stopIf}`;
+      }
+      if (scope === "red_flags") {
+        return `${t.home.stopHeadline} ${t.home.stopEmergency}`;
+      }
+      return `${t.home.heroTitle} ${t.home.heroLead} Current protocol: ${guide.plainLabel}. Pain level: ${intakeRef.current.painScore} out of 10.`;
+    }
+  });
 
   return (
     <div className="min-h-screen bg-[var(--board-bg)] text-[var(--ink-primary)]">

@@ -5,6 +5,7 @@ import type { LanguageCode } from "@/lib/types";
 
 interface AccessibilityContextValue {
   largeText: boolean;
+  setLargeText: (enabled: boolean) => void;
   toggleLargeText: () => void;
   language: LanguageCode;
   setLanguage: (lang: LanguageCode) => void;
@@ -33,6 +34,20 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
       // Storage unavailable in restricted browsing contexts.
     }
   }, []);
+
+  const applyLargeText = (next: boolean) => {
+    setLargeText(next);
+    if (next) {
+      document.documentElement.setAttribute("data-large-text", "true");
+    } else {
+      document.documentElement.removeAttribute("data-large-text");
+    }
+    try {
+      window.localStorage.setItem("rehabbridge_large_text", String(next));
+    } catch {
+      // Ignore storage write errors.
+    }
+  };
 
   const toggleLargeText = () => {
     setLargeText((prev) => {
@@ -64,7 +79,13 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
 
   return (
     <AccessibilityContext.Provider
-      value={{ largeText, toggleLargeText, language, setLanguage: handleSetLanguage }}
+      value={{
+        largeText,
+        setLargeText: applyLargeText,
+        toggleLargeText,
+        language,
+        setLanguage: handleSetLanguage,
+      }}
     >
       {children}
     </AccessibilityContext.Provider>

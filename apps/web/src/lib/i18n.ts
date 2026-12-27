@@ -141,6 +141,22 @@ export interface UiStrings {
     retry: string;
     returnBoard: string;
   };
+  voice: {
+    toggleLabel: string;
+    stripLabel: string;
+    startListening: string;
+    stopListening: string;
+    listeningStatus: string;
+    readPage: string;
+    stopAudio: string;
+    autoRead: string;
+    inputPlaceholder: string;
+    runCommand: string;
+    unsupportedMicHint: string;
+    readAloudBtn: string;
+    stopReadingBtn: string;
+    confirmDeletePrompt: string;
+  };
 }
 
 const EN: UiStrings = {
@@ -315,6 +331,24 @@ const EN: UiStrings = {
     body: "Your privacy settings are intact. Try reloading this view or return to the triage board.",
     retry: "Try again",
     returnBoard: "Return to triage board",
+  },
+  voice: {
+    toggleLabel: "Voice",
+    stripLabel: "Hands-free voice control",
+    startListening: "Speak",
+    stopListening: "Stop listening",
+    listeningStatus: "Listening...",
+    readPage: "Read page",
+    stopAudio: "Stop audio",
+    autoRead: "Auto-read",
+    inputPlaceholder: "Say or type a command (e.g., 'Pain 2, shoulder test' or 'Open Evidence')",
+    runCommand: "Run",
+    unsupportedMicHint:
+      "Microphone speech-to-text is unavailable in this browser; type commands below or use Read page.",
+    readAloudBtn: "Read aloud",
+    stopReadingBtn: "Stop reading",
+    confirmDeletePrompt:
+      "Say or type 'confirm delete' to permanently delete your video and session data.",
   },
 };
 
@@ -491,6 +525,24 @@ const ES: UiStrings = {
     retry: "Intentar de nuevo",
     returnBoard: "Volver al tablero",
   },
+  voice: {
+    toggleLabel: "Voz",
+    stripLabel: "Control por voz manos libres",
+    startListening: "Hablar",
+    stopListening: "Detener micrófono",
+    listeningStatus: "Escuchando...",
+    readPage: "Leer página",
+    stopAudio: "Detener audio",
+    autoRead: "Auto-lectura",
+    inputPlaceholder: "Diga o escriba una orden (ej., 'pain 2, shoulder test' o 'open Evidence')",
+    runCommand: "Ejecutar",
+    unsupportedMicHint:
+      "El reconocimiento de voz no está disponible en este navegador; escriba órdenes abajo o use Leer página.",
+    readAloudBtn: "Leer en voz alta",
+    stopReadingBtn: "Detener lectura",
+    confirmDeletePrompt:
+      "Diga o escriba 'confirm delete' para eliminar permanentemente su video y datos.",
+  },
 };
 
 const FR: UiStrings = {
@@ -665,6 +717,24 @@ const FR: UiStrings = {
     body: "Vos paramètres de confidentialité restent intacts. Réessayez ou revenez au tableau.",
     retry: "Réessayer",
     returnBoard: "Retour au tableau",
+  },
+  voice: {
+    toggleLabel: "Voix",
+    stripLabel: "Commande vocale mains libres",
+    startListening: "Parler",
+    stopListening: "Arrêter le micro",
+    listeningStatus: "Écoute...",
+    readPage: "Lire la page",
+    stopAudio: "Arrêter l'audio",
+    autoRead: "Lecture auto",
+    inputPlaceholder: "Dites ou saisissez une commande (ex. 'pain 2, shoulder test' ou 'open Evidence')",
+    runCommand: "Exécuter",
+    unsupportedMicHint:
+      "La dictée vocale n'est pas disponible dans ce navigateur ; saisissez vos commandes ci-dessous ou utilisez Lire la page.",
+    readAloudBtn: "Lire à voix haute",
+    stopReadingBtn: "Arrêter la lecture",
+    confirmDeletePrompt:
+      "Dites ou saisissez 'confirm delete' pour supprimer définitivement vos données.",
   },
 };
 
@@ -841,6 +911,24 @@ const HI: UiStrings = {
     retry: "पुनः प्रयास करें",
     returnBoard: "मुख्य बोर्ड पर लौटें",
   },
+  voice: {
+    toggleLabel: "आवाज़",
+    stripLabel: "हैंड्स-फ़्री वॉइस नियंत्रण",
+    startListening: "बोलें",
+    stopListening: "सुनना बंद करें",
+    listeningStatus: "सुन रहा है...",
+    readPage: "पेज पढ़ें",
+    stopAudio: "ऑडियो रोकें",
+    autoRead: "स्वतः पढ़ें",
+    inputPlaceholder: "कमांड बोलें या लिखें (जैसे 'pain 2, shoulder test' या 'open Evidence')",
+    runCommand: "चलाएँ",
+    unsupportedMicHint:
+      "इस ब्राउज़र में माइक उपलब्ध नहीं है; नीचे कमांड लिखें या पेज पढ़ें का उपयोग करें।",
+    readAloudBtn: "बोलकर सुनाएँ",
+    stopReadingBtn: "पढ़ना रोकें",
+    confirmDeletePrompt:
+      "अपना वीडियो और डेटा स्थायी रूप से हटाने के लिए 'confirm delete' बोलें या लिखें।",
+  },
 };
 
 const AR: UiStrings = {
@@ -1015,6 +1103,24 @@ const AR: UiStrings = {
     body: "إعدادات الخصوصية لديك سليمة. أعد المحاولة أو عد إلى اللوحة الرئيسية.",
     retry: "إعادة المحاولة",
     returnBoard: "العودة إلى اللوحة",
+  },
+  voice: {
+    toggleLabel: "صوت",
+    stripLabel: "التحكم الصوتي بدون لمس",
+    startListening: "تحدّث",
+    stopListening: "إيقاف الميكروفون",
+    listeningStatus: "جارٍ الاستماع...",
+    readPage: "قراءة الصفحة",
+    stopAudio: "إيقاف الصوت",
+    autoRead: "قراءة تلقائية",
+    inputPlaceholder: "قل أو اكتب أمراً (مثل 'pain 2, shoulder test' أو 'open Evidence')",
+    runCommand: "تنفيذ",
+    unsupportedMicHint:
+      "التعرّف على الصوت غير متوفر في هذا المتصفح؛ اكتب الأوامر أدناه أو استخدم قراءة الصفحة.",
+    readAloudBtn: "اقرأ بصوت عالٍ",
+    stopReadingBtn: "إيقاف القراءة",
+    confirmDeletePrompt:
+      "قل أو اكتب 'confirm delete' لحذف الفيديو والبيانات نهائياً.",
   },
 };
 

@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 
 from adapters import ExternalAdapters
 from cases_data import REFERENCE_CASES, list_case_summaries
@@ -31,6 +31,7 @@ from schemas import (
     ComposioAuthorizeResponse,
     ComputeTrace,
     DeleteSessionResponse,
+    LanguageCode,
     RedFlagIntake,
     ReferenceCaseSummary,
     SessionDetail,
@@ -39,7 +40,18 @@ from schemas import (
     TokenFactoryCall,
     UploadUrlRequest,
     UploadUrlResponse,
+    VoiceCapabilitiesResponse,
+    VoiceCommandRequest,
+    VoiceCommandResponse,
+    VoiceSttResponse,
+    VoiceTtsRequest,
 )
+from speech_client import (
+    DisabledGpuSpeechAdapter,
+    MAX_AUDIO_UPLOAD_BYTES,
+    SpeechServiceUnavailableError,
+)
+from voice_agent import LocalVoiceCommandAdapter
 from tavily_client import APPROVED_CLINICAL_DOMAINS, LocalClinicalTavilyAdapter
 from token_factory import (
     MAX_KEYFRAMES,
@@ -229,6 +241,76 @@ def create_app(
     @api.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "rehabbridge-api"}
+
+    @api.post("/api/voice/command", response_model=VoiceCommandResponse)
+    def run_voice_command(req: VoiceCommandRequest) -> VoiceCommandResponse:
+        agent = ports.voice_agent or LocalVoiceCommandAdapter()
+        try:
+            return agent.interpret_command(req)
+        except Exception:
+            return LocalVoiceCommandAdapter().interpret_command(req)
+
+    @api.get("/api/voice/capabilities", response_model=VoiceCapabilitiesResponse)
+    def get_voice_capabilities() -> VoiceCapabilitiesResponse:
+        speech = ports.speech or DisabledGpuSpeechAdapter()
+        agent = ports.voice_agent or LocalVoiceCommandAdapter()
+        llm_model = str(getattr(agent, "requested_model", "local_voice_fallback"))
+        backend = (
+            "nebius_nvidia_gpu"
+            if speech.speech_backend == "nebius_nvidia_gpu"
+            else "browser_fallback"
+        )
+        return VoiceCapabilitiesResponse(
+            speech_backend=backend,
+            stt_model=speech.stt_model,
+            tts_model=speech.tts_model,
+            llm_model=llm_model,
+            gpu_speech_configured=bool(speech.is_gpu_configured),
+        )
+
+    @api.post("/api/voice/stt", response_model=VoiceSttResponse)
+    async def run_voice_stt(
+        request: Request,
+        language: LanguageCode = "en",
+    ) -> VoiceSttResponse:
+        audio_bytes = await request.body()
+        if not audio_bytes:
+            raise HTTPException(status_code=422, detail="Audio payload must not be empty.")
+        if len(audio_bytes) > MAX_AUDIO_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Audio payload exceeds the 10 MB maximum size.",
+            )
+        speech = ports.speech or DisabledGpuSpeechAdapter()
+        content_type = request.headers.get("content-type", "audio/webm")
+        try:
+            return speech.transcribe_audio(
+                audio_bytes=audio_bytes,
+                content_type=content_type,
+                language=language,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except OverflowError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
+        except SpeechServiceUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    @api.post("/api/voice/tts")
+    def run_voice_tts(req: VoiceTtsRequest) -> Response:
+        speech = ports.speech or DisabledGpuSpeechAdapter()
+        try:
+            audio_bytes, media_type = speech.synthesize_speech(
+                text=req.text,
+                language=req.language,
+            )
+        except SpeechServiceUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return Response(
+            content=audio_bytes,
+            media_type=media_type,
+            headers={"X-RehabBridge-Speech-Backend": speech.speech_backend},
+        )
 
     @api.get("/api/cases", response_model=list[ReferenceCaseSummary])
     def get_cases() -> list[ReferenceCaseSummary]:

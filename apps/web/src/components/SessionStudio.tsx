@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertOctagon,
@@ -19,6 +19,8 @@ import {
   ShieldAlert,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { useAccessibility } from "./AccessibilityProvider";
 import { AngleTraceChart } from "./AngleTraceChart";
@@ -26,7 +28,11 @@ import { BoardHeader } from "./BoardHeader";
 import { GoniometerCanvas } from "./GoniometerCanvas";
 import { PipelineTraceDrawer } from "./PipelineTraceDrawer";
 import { ProtocolGuideCard } from "./ProtocolGuideCard";
-import { getLocalizedDrillGuide } from "@/lib/exercise-guides";
+import { useVoiceAssistant, useVoicePageTools } from "./VoiceAssistantProvider";
+import {
+  getLocalizedDrillGuide,
+  getLocalizedProtocolGuide,
+} from "@/lib/exercise-guides";
 import { getUiStrings } from "@/lib/i18n";
 import {
   authorizeComposioToolkit,
@@ -45,6 +51,8 @@ import type {
   DeleteSessionResponse,
   PipelineTrace,
   SessionDetail,
+  VoicePageContext,
+  VoiceToolCall,
 } from "@/lib/types";
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
@@ -100,7 +108,9 @@ interface StageEventItem {
 
 export function SessionStudio({ session: initialSession, dataSource }: SessionStudioProps) {
   const { language } = useAccessibility();
+  const { speak, stopSpeaking, speaking } = useVoiceAssistant();
   const t = getUiStrings(language);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [session, setSession] = useState<SessionDetail>(initialSession);
   const [traceOpen, setTraceOpen] = useState(false);
   const [traceState, setTraceState] = useState<PipelineTrace>(initialSession.trace);
@@ -144,6 +154,8 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   };
   const [careMode, setCareMode] = useState<"demo_workspace" | "user_oauth">("demo_workspace");
   const [skeletonOnly, setSkeletonOnly] = useState(true);
+  const careOptionsRef = useRef({ careMode, skeletonOnly, recipientEmail });
+  careOptionsRef.current = { careMode, skeletonOnly, recipientEmail };
   const [careBusy, setCareBusy] = useState(false);
   const [careError, setCareError] = useState<string | null>(null);
   const [careReceipts, setCareReceipts] = useState<PipelineTrace["composio"]>([]);
@@ -154,15 +166,16 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   } | null>(null);
 
   const handleRunCareActions = async (actions: CareActionType[]) => {
-    if (careBusy) return;
+    if (careBusy || actions.length === 0) return;
+    const opts = careOptionsRef.current;
     setCareError(null);
     setCareBusy(true);
     try {
       const res = await executeComposioActions(session.id, {
         actions,
-        mode: careMode,
-        skeleton_only: skeletonOnly,
-        recipient_email: recipientEmail.trim() || undefined,
+        mode: opts.careMode,
+        skeleton_only: opts.skeletonOnly,
+        recipient_email: opts.recipientEmail.trim() || undefined,
       });
       setCareReceipts((prev) => [...prev, ...res.receipts]);
       setTraceState((prev) => ({
@@ -609,6 +622,182 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
   const localizedSummary =
     session.assessment.translations[language] || session.assessment.plain_language_summary;
 
+  const buildSpokenText = (scope: string, drillIndex?: number): string => {
+    const pGuide = getLocalizedProtocolGuide(session.telemetry.protocol_id, language);
+    if (scope === "protocol_guide") {
+      return `${session.protocol_name}. ${pGuide.plainLabel}. ${pGuide.repsAndPace}. ${pGuide.steps.join(" ")} ${pGuide.cameraSetup} ${pGuide.stopIf}`;
+    }
+    if (scope === "red_flags") {
+      const flags = session.assessment.triggered_flags.join(", ");
+      return `${t.studio.stopPanelTitle}. ${flags ? `Triggered flags: ${flags}. ` : ""}${t.studio.emergencyNowHeading} ${t.studio.emergencySigns.join(". ")}`;
+    }
+    if (scope === "metrics") {
+      if (frames.length === 0) return t.studio.awaitingSubcopy;
+      const m = session.telemetry.metrics;
+      return `${m.left_label}: ${formatMetricValue(m.left_label, m.left_peak_rom_deg)}. ${m.right_label}: ${formatMetricValue(m.right_label, m.right_peak_rom_deg)}. Difference ${m.asymmetry_delta_deg.toFixed(1)} degrees, optical band plus or minus ${session.telemetry.quality.estimated_error_deg.toFixed(0)} degrees, confidence ${session.telemetry.quality.mean_confidence.toFixed(2)}.`;
+    }
+    if (scope === "clinician_questions") {
+      if (session.assessment.clinician_questions.length === 0) {
+        return "No clinician questions are listed yet.";
+      }
+      return session.assessment.clinician_questions.join(" ");
+    }
+    if (scope === "drills") {
+      const list = session.assessment.drills;
+      if (list.length === 0) {
+        return isStop
+          ? t.studio.referralActionsDesc
+          : "No exercise drills are recommended on this screen yet.";
+      }
+      const chosen =
+        typeof drillIndex === "number" && list[drillIndex] ? [list[drillIndex]] : list;
+      return chosen
+        .map((d) => {
+          const g = getLocalizedDrillGuide(d.title, session.telemetry.protocol_id, language);
+          return `${d.title}. ${d.dosage}. ${d.cue} ${g.steps.join(" ")} ${t.studio.easierVersionLabel} ${g.easierOption}`;
+        })
+        .join(" ");
+    }
+    if (isStop) {
+      return `${t.studio.stopPanelTitle}. ${session.assessment.headline}. ${localizedSummary} ${t.studio.emergencyNowHeading} ${t.studio.emergencySigns.join(". ")}`;
+    }
+    if (isLowConfidence) {
+      return `Unable to measure joint angles reliably. ${session.telemetry.quality.warnings[0] ?? ""}`;
+    }
+    if (isAwaitingUpload) {
+      return `${t.studio.awaitingHeading}. ${pGuide.plainLabel}. ${pGuide.steps.join(" ")}`;
+    }
+    return `${session.assessment.headline}. ${localizedSummary}`;
+  };
+
+  const voiceContext = useMemo<VoicePageContext>(
+    () => ({
+      route: "session",
+      session_id: session.id,
+      protocol_id: session.telemetry.protocol_id,
+      safety_status: session.assessment.safety_status,
+      red_flag_override: isStop,
+      active_tab: tab,
+      has_uploaded_clip: Boolean(uploadedClip),
+      has_analysis: frames.length > 0,
+      has_skeleton_video: Boolean(skeletonVideoUrl),
+      is_reference_case: session.is_reference_case,
+      language,
+    }),
+    [
+      frames.length,
+      isStop,
+      language,
+      session.assessment.safety_status,
+      session.id,
+      session.is_reference_case,
+      session.telemetry.protocol_id,
+      skeletonVideoUrl,
+      tab,
+      uploadedClip,
+    ],
+  );
+
+  useVoicePageTools(voiceContext, async (tool: VoiceToolCall) => {
+    const args = tool.arguments;
+    if (tool.name === "switch_tab") {
+      const nextTab = String(args.tab ?? "");
+      if (nextTab === "summary" || nextTab === "evidence" || nextTab === "care") {
+        setTab(nextTab);
+      }
+    } else if (tool.name === "control_playback") {
+      const action = String(args.action ?? "");
+      if (action === "play") setPlaying(true);
+      else if (action === "pause") setPlaying(false);
+      else if (action === "seek" && typeof args.time_sec === "number") {
+        seekTo(args.time_sec, true);
+      } else if (action === "step_forward") {
+        seekTo(currentTimeRef.current + 0.25, true);
+      } else if (action === "step_back") {
+        seekTo(currentTimeRef.current - 0.25, true);
+      } else if (action === "next_flag") {
+        const hit = getAdjacentEventTime(
+          session.telemetry.flagged_events,
+          currentTimeRef.current,
+          "next",
+        );
+        if (hit !== null) seekTo(hit, true);
+      } else if (action === "prev_flag") {
+        const hit = getAdjacentEventTime(
+          session.telemetry.flagged_events,
+          currentTimeRef.current,
+          "prev",
+        );
+        if (hit !== null) seekTo(hit, true);
+      }
+    } else if (tool.name === "toggle_overlay_layer") {
+      const layer = String(args.layer ?? "");
+      const hasExplicit = typeof args.enabled === "boolean";
+      if (layer === "goniometer") {
+        setShowGoniometer((prev) => (hasExplicit ? Boolean(args.enabled) : !prev));
+      } else if (layer === "landmarks") {
+        setShowLandmarks((prev) => (hasExplicit ? Boolean(args.enabled) : !prev));
+      } else if (layer === "ref_band") {
+        setShowRefBand((prev) => (hasExplicit ? Boolean(args.enabled) : !prev));
+      }
+    } else if (tool.name === "set_video_view") {
+      const mode = String(args.mode ?? "");
+      if (mode === "skeleton" && skeletonVideoUrl) {
+        setPlaying(false);
+        setVideoViewMode("skeleton");
+      } else if (mode === "original") {
+        setPlaying(false);
+        setVideoViewMode("original");
+      }
+    } else if (tool.name === "toggle_pipeline_trace") {
+      setTraceOpen(Boolean(args.open));
+    } else if (tool.name === "upload_or_analyze") {
+      const action = String(args.action ?? "");
+      if (action === "focus_file_picker") fileInputRef.current?.click();
+      else if (action === "upload_clip") await handleUpload();
+      else if (action === "run_analysis") await handleStartAnalysis();
+      else if (action === "start_retake") handleBeginRetake();
+    } else if (tool.name === "care_and_export") {
+      const action = String(args.action ?? "");
+      if (action === "set_mode") {
+        const mode = String(args.mode ?? "");
+        if (mode === "demo_workspace" || mode === "user_oauth") {
+          careOptionsRef.current.careMode = mode;
+          setCareMode(mode);
+          setTab("care");
+        }
+      } else if (action === "set_skeleton_only") {
+        const val = Boolean(args.skeleton_only);
+        careOptionsRef.current.skeletonOnly = val;
+        setSkeletonOnly(val);
+        setTab("care");
+      } else if (action === "set_email") {
+        const addr = String(args.email ?? "");
+        careOptionsRef.current.recipientEmail = addr;
+        setRecipientEmail(addr);
+        if (!isStop) setTab("care");
+      } else if (action === "run_actions") {
+        const list = Array.isArray(args.actions)
+          ? (args.actions.map(String) as CareActionType[])
+          : [];
+        if (!isStop) setTab("care");
+        await handleRunCareActions(list);
+      } else if (action === "copy_link") {
+        await handleCopyLink();
+      } else if (action === "print_pdf") {
+        handlePrint();
+      }
+    } else if (tool.name === "delete_session_data") {
+      if (args.confirmed === true && !session.is_reference_case) {
+        await handleDelete();
+      }
+    } else if (tool.name === "read_aloud") {
+      const scope = String(args.scope ?? "page_summary");
+      const idx = typeof args.drill_index === "number" ? args.drill_index : undefined;
+      return buildSpokenText(scope, idx);
+    }
+  });
+
   if (deletedResult) {
     const objectWord = deletedResult.deleted_objects === 1 ? "object" : "objects";
     return (
@@ -831,6 +1020,22 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              data-testid="studio-read-aloud-btn"
+              onClick={() =>
+                speaking ? stopSpeaking() : speak(buildSpokenText("page_summary"), language)
+              }
+              className="no-print inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
+              style={{ borderColor: speaking ? "var(--status-active)" : "var(--rule-hairline)" }}
+            >
+              {speaking ? (
+                <VolumeX className="h-3.5 w-3.5 text-[var(--status-active)]" strokeWidth={1.75} />
+              ) : (
+                <Volume2 className="h-3.5 w-3.5 text-[var(--status-active)]" strokeWidth={1.75} />
+              )}
+              <span>{speaking ? t.voice.stopReadingBtn : t.voice.readAloudBtn}</span>
+            </button>
+            <button
+              type="button"
               data-testid="copy-session-link-btn"
               onClick={handleCopyLink}
               className="no-print inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[3px] border bg-[var(--plate-bg)] px-3 text-[0.8rem] font-bold text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--tray-bg)]"
@@ -1001,6 +1206,7 @@ export function SessionStudio({ session: initialSession, dataSource }: SessionSt
                 <div className="mt-6 space-y-4">
                   <div className="flex flex-wrap items-center gap-3">
                     <input
+                      ref={fileInputRef}
                       id="video-upload-input"
                       type="file"
                       accept="video/mp4,video/quicktime,.mp4,.mov"

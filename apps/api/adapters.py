@@ -12,11 +12,16 @@ from schemas import (
     ComposioAuthorizeResponse,
     ComposioReceipt,
     ComposioToolkit,
+    LanguageCode,
     PoseTelemetry,
     ProtocolId,
     RedFlagIntake,
     SessionDetail,
+    VoiceCommandRequest,
+    VoiceCommandResponse,
+    VoiceSttResponse,
 )
+from speech_client import build_default_speech_adapter
 from storage import build_default_storage_adapter
 from tavily_client import TavilyGroundingResult, build_default_tavily_adapter
 from token_factory import (
@@ -25,6 +30,7 @@ from token_factory import (
     TranslationResult,
     build_default_token_factory_adapter,
 )
+from voice_agent import build_default_voice_agent
 
 
 class StorageAdapter(Protocol):
@@ -94,6 +100,30 @@ class ComposioAdapter(Protocol):
     ) -> list[ComposioReceipt]: ...
 
 
+class VoiceAgentAdapter(Protocol):
+    def interpret_command(self, req: VoiceCommandRequest) -> VoiceCommandResponse: ...
+
+
+class SpeechAdapter(Protocol):
+    is_gpu_configured: bool
+    speech_backend: str
+    stt_model: str
+    tts_model: str
+
+    def transcribe_audio(
+        self,
+        audio_bytes: bytes,
+        content_type: str,
+        language: LanguageCode = "en",
+    ) -> VoiceSttResponse: ...
+
+    def synthesize_speech(
+        self,
+        text: str,
+        language: LanguageCode = "en",
+    ) -> tuple[bytes, str]: ...
+
+
 @dataclass
 class ExternalAdapters:
     storage: StorageAdapter
@@ -101,6 +131,8 @@ class ExternalAdapters:
     token_factory: TokenFactoryAdapter
     tavily: TavilyAdapter
     composio: ComposioAdapter
+    voice_agent: VoiceAgentAdapter | None = None
+    speech: SpeechAdapter | None = None
 
     @classmethod
     def default(cls) -> ExternalAdapters:
@@ -111,4 +143,6 @@ class ExternalAdapters:
             token_factory=build_default_token_factory_adapter(),
             tavily=build_default_tavily_adapter(),
             composio=build_default_composio_adapter(),
+            voice_agent=build_default_voice_agent(),
+            speech=build_default_speech_adapter(),
         )

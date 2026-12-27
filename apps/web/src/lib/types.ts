@@ -265,3 +265,53 @@ export interface ComposioAuthorizeResponse {
   redirect_url: string;
   is_demo_preview: boolean;
 }
+
+export interface VoicePageContext {
+  route: "home" | "session" | "other";
+  session_id?: string | null;
+  protocol_id?: string | null;
+  safety_status?: string | null;
+  red_flag_override?: boolean;
+  active_tab?: string | null;
+  has_uploaded_clip?: boolean;
+  has_analysis?: boolean;
+  has_skeleton_video?: boolean;
+  is_reference_case?: boolean;
+  pending_delete_confirmation?: boolean;
+  language: LanguageCode;
+}
+
+export interface VoiceToolCall {
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+export interface VoiceCommandRequest {
+  transcript: string;
+  language: LanguageCode;
+  context: VoicePageContext;
+}
+
+export interface VoiceCommandResponse {
+  spoken_reply: string;
+  tool_calls: VoiceToolCall[];
+  model: string;
+  used_fallback: boolean;
+  requires_confirmation: boolean;
+}
+
+export interface VoiceCapabilitiesResponse {
+  speech_backend: "nebius_nvidia_gpu" | "browser_fallback";
+  stt_model: string;
+  tts_model: string;
+  llm_model: string;
+  gpu_speech_configured: boolean;
+}
+
+export interface VoiceSttResponse {
+  transcript: string;
+  language: LanguageCode;
+  backend: string;
+  model: string;
+  latency_ms: number;
+}
