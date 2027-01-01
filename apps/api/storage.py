@@ -196,6 +196,21 @@ class NebiusS3StorageAdapter:
         resp = self.client.get_object(Bucket=self.bucket, Key=raw_key)
         return resp["Body"].read()
 
+    def put_bytes(
+        self,
+        raw_key: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> None:
+        if ".." in raw_key.split("/"):
+            raise ValueError(f"Unsafe storage key '{raw_key}'.")
+        self.client.put_object(
+            Bucket=self.bucket,
+            Key=raw_key,
+            Body=data,
+            ContentType=content_type,
+        )
+
     def object_exists(self, raw_key: str) -> bool:
         try:
             self.client.head_object(Bucket=self.bucket, Key=raw_key)
@@ -364,6 +379,17 @@ class LocalDiskStorageAdapter:
 
     def read_bytes(self, raw_key: str) -> bytes:
         return self.resolve_safe_path(raw_key).read_bytes()
+
+    def put_bytes(
+        self,
+        raw_key: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> None:
+        del content_type
+        target = self.resolve_safe_path(raw_key)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
 
     def object_exists(self, raw_key: str) -> bool:
         try:

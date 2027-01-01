@@ -7,6 +7,7 @@ import os
 import secrets
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -49,6 +50,17 @@ class ComputeJobResult:
     telemetry: PoseTelemetry
 
 
+def _artifact_content_type(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix == ".json":
+        return "application/json"
+    if suffix == ".mp4":
+        return "video/mp4"
+    if suffix in (".jpg", ".jpeg"):
+        return "image/jpeg"
+    return "application/octet-stream"
+
+
 class LocalComputeAdapter:
     """Runs the shared worker in-process on local_cpu or local_gpu at $0 cloud cost."""
 
@@ -57,11 +69,65 @@ class LocalComputeAdapter:
         backend: str = "local_cpu",
         data_root: str | Path | None = None,
         sample_fps: int = 5,
+        storage: Any | None = None,
     ) -> None:
         self.backend = backend if backend in ("local_cpu", "local_gpu") else "local_cpu"
         default_root = Path(__file__).resolve().parent / ".local_storage"
         self.data_root = Path(data_root or default_root).resolve()
         self.sample_fps = sample_fps
+        self.storage = storage
+
+    def _run_with_remote_storage(
+        self,
+        session_id: str,
+        protocol_id: ProtocolId,
+        execute_worker: Callable[..., dict[str, Any]],
+        emit: Callable[[str, str, str], None],
+    ) -> dict[str, Any]:
+        input_names = ("input.mp4", "input.mov", "input.webm")
+        with tempfile.TemporaryDirectory(prefix=f"rehabbridge-{session_id}-") as tmp_dir:
+            work_root = Path(tmp_dir)
+            input_key: str | None = None
+            for name in input_names:
+                candidate = f"sessions/{session_id}/{name}"
+                if self.storage.object_exists(candidate):
+                    input_key = candidate
+                    break
+            if input_key is None:
+                raise FileNotFoundError(
+                    f"No input.mp4, input.mov, or input.webm found in remote storage for {session_id}."
+                )
+
+            local_input = work_root / Path(*input_key.split("/"))
+            local_input.parent.mkdir(parents=True, exist_ok=True)
+            local_input.write_bytes(self.storage.read_bytes(input_key))
+
+            raw_telemetry = execute_worker(
+                session_id=session_id,
+                protocol_id=protocol_id,
+                data_root=work_root,
+                backend=self.backend,
+                sample_fps=self.sample_fps,
+                render_skeleton=True,
+                on_progress=lambda ev: emit(
+                    str(ev.get("stage", "gpu_running")),
+                    str(ev.get("status", "RUNNING")),
+                    str(ev.get("detail", "")),
+                ),
+            )
+
+            session_out_dir = work_root / "sessions" / session_id
+            for artifact in sorted(session_out_dir.rglob("*")):
+                if not artifact.is_file() or artifact.name in input_names:
+                    continue
+                rel = artifact.relative_to(session_out_dir).as_posix()
+                remote_key = f"sessions/{session_id}/{rel}"
+                self.storage.put_bytes(
+                    remote_key,
+                    artifact.read_bytes(),
+                    content_type=_artifact_content_type(artifact),
+                )
+            return raw_telemetry
 
     def run_analysis(
         self,
@@ -92,19 +158,27 @@ class LocalComputeAdapter:
         run_start = time.monotonic()
         emit("gpu_running", "RUNNING", f"Processing clip on {self.backend}")
 
-        raw_telemetry = execute_worker(
-            session_id=session_id,
-            protocol_id=protocol_id,
-            data_root=self.data_root,
-            backend=self.backend,
-            sample_fps=self.sample_fps,
-            render_skeleton=True,
-            on_progress=lambda ev: emit(
-                str(ev.get("stage", "gpu_running")),
-                str(ev.get("status", "RUNNING")),
-                str(ev.get("detail", "")),
-            ),
-        )
+        if self.storage is not None and not isinstance(self.storage, LocalDiskStorageAdapter):
+            raw_telemetry = self._run_with_remote_storage(
+                session_id=session_id,
+                protocol_id=protocol_id,
+                execute_worker=execute_worker,
+                emit=emit,
+            )
+        else:
+            raw_telemetry = execute_worker(
+                session_id=session_id,
+                protocol_id=protocol_id,
+                data_root=self.data_root,
+                backend=self.backend,
+                sample_fps=self.sample_fps,
+                render_skeleton=True,
+                on_progress=lambda ev: emit(
+                    str(ev.get("stage", "gpu_running")),
+                    str(ev.get("status", "RUNNING")),
+                    str(ev.get("detail", "")),
+                ),
+            )
         run_ms = max(1, int((time.monotonic() - run_start) * 1000))
         telemetry = PoseTelemetry.model_validate(raw_telemetry)
         return ComputeJobResult(
@@ -285,4 +359,5 @@ def build_default_compute_adapter(storage: Any) -> NebiusServerlessComputeAdapte
     return LocalComputeAdapter(
         backend="local_gpu" if backend == "local_gpu" else "local_cpu",
         data_root=data_root,
+        storage=storage,
     )

@@ -406,3 +406,85 @@ def test_full_analyze_pipeline_emits_tavily_and_nemotron_stages_and_trace(tmp_pa
     assert set(fetched["assessment"]["translations"].keys()) == {"en", "es", "fr", "hi", "ar"}
     assert len(fetched["trace"]["token_factory"]) == 3
     assert fetched["trace"]["tavily"]["extracted_pages"] >= 1
+
+
+def test_strip_think_blocks_and_resolve_live_nemotron_slugs() -> None:
+    raw = '<think>{"ignored": true}</think>\n```json\n{"safety_status": "cleared"}\n```'
+    assert strip_markdown_fences(raw) == '{"safety_status": "cleared"}'
+
+    client = _FakeOpenAIClient(
+        [
+            "<think>plan search terms</think>\nknee osteoarthritis safe mini squat guidelines",
+            json.dumps({"en": "Ok.", "es": "Bien."}),
+        ],
+        model_ids=["nvidia/Nemotron-3.5-Super-VL", "nvidia/Nemotron-3_5-Lightning"],
+    )
+    adapter = NebiusTokenFactoryAdapter(api_key="test", client=client)
+    q_res = adapter.generate_clinical_query(_sample_intake(), _sample_telemetry())
+    assert q_res.query == "knee osteoarthritis safe mini squat guidelines"
+    assert q_res.trace_call.model == "nvidia/Nemotron-3_5-Lightning"
+    assert adapter._vl_model() == "nvidia/Nemotron-3.5-Super-VL"
+    assert client.calls[0]["max_tokens"] == 300
+    assert client.calls[0]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+
+    tr_res = adapter.translate_summary("Ok.", ("en", "es"))
+    assert tr_res.translations["es"] == "Bien."
+    assert tr_res.trace_call.model == "nvidia/Nemotron-3_5-Lightning"
+    assert client.calls[1]["max_tokens"] == 1400
+
+
+def test_local_compute_adapter_bridges_remote_storage(tmp_path: Path) -> None:
+    clip_path = tmp_path / "sample.mp4"
+    proc = subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=duration=2:size=320x240:rate=10",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            str(clip_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+
+    class _InMemoryS3Storage:
+        def __init__(self) -> None:
+            self.objects: dict[str, tuple[bytes, str]] = {}
+
+        def object_exists(self, key: str) -> bool:
+            return key in self.objects
+
+        def read_bytes(self, key: str) -> bytes:
+            return self.objects[key][0]
+
+        def put_bytes(
+            self,
+            key: str,
+            data: bytes,
+            content_type: str = "application/octet-stream",
+        ) -> None:
+            self.objects[key] = (data, content_type)
+
+    session_id = "s_bridgeTest123"
+    mem_storage = _InMemoryS3Storage()
+    mem_storage.put_bytes(f"sessions/{session_id}/input.mp4", clip_path.read_bytes(), "video/mp4")
+
+    adapter = LocalComputeAdapter(backend="local_cpu", storage=mem_storage)
+    result = adapter.run_analysis(session_id=session_id, protocol_id="knee_mini_squat")
+    assert result.telemetry.session_id == session_id
+
+    uploaded_keys = set(mem_storage.objects.keys())
+    assert f"sessions/{session_id}/playback.mp4" in uploaded_keys
+    assert f"sessions/{session_id}/skeleton.mp4" in uploaded_keys
+    assert f"sessions/{session_id}/telemetry.json" in uploaded_keys
+    assert any(k.startswith(f"sessions/{session_id}/keyframes/") and k.endswith(".jpg") for k in uploaded_keys)
+    assert mem_storage.objects[f"sessions/{session_id}/playback.mp4"][1] == "video/mp4"
+    assert mem_storage.objects[f"sessions/{session_id}/telemetry.json"][1] == "application/json"

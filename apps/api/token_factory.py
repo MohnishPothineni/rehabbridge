@@ -27,17 +27,19 @@ from schemas import (
 from tavily_client import TavilyGroundingResult
 
 NEBIUS_TOKEN_FACTORY_BASE_URL = "https://api.tokenfactory.nebius.com/v1/"
-DEFAULT_VL_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
-DEFAULT_LIGHTNING_MODEL = "nvidia/Nemotron-3.5-Lightning"
-MAX_VL_TOKENS = 1800
+DEFAULT_VL_MODEL = "nvidia/Nemotron-3.5-Super-VL"
+DEFAULT_LIGHTNING_MODEL = "nvidia/Nemotron-3_5-Lightning"
+MAX_VL_TOKENS = 2800
 MAX_KEYFRAMES = 10
+NO_THINK_EXTRA_BODY = {"chat_template_kwargs": {"enable_thinking": False}}
 
 VL_MODEL_CANDIDATES = (
-    "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "nvidia/Nemotron-3.5-Super-VL",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "nebius/nvidia/Nemotron-3.5-Super-VL",
 )
 LIGHTNING_MODEL_CANDIDATES = (
+    "nvidia/Nemotron-3_5-Lightning",
     "nvidia/Nemotron-3.5-Lightning",
     "nebius/nvidia/Nemotron-3_5-Lightning",
 )
@@ -77,8 +79,8 @@ def validate_nebius_base_url(base_url: str) -> str:
 
 
 def strip_markdown_fences(raw_text: str) -> str:
-    """Strip ```json ... ``` markdown fences and isolate outermost JSON object."""
-    text = raw_text.strip()
+    """Strip <think> blocks and ```json ... ``` fences, then isolate outermost JSON object."""
+    text = re.sub(r"<think>[\s\S]*?</think>", "", raw_text, flags=re.IGNORECASE).strip()
     fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, flags=re.IGNORECASE)
     if fence_match:
         text = fence_match.group(1).strip()
@@ -378,11 +380,15 @@ class NebiusTokenFactoryAdapter:
             model=model,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2,
-            max_tokens=120,
+            max_tokens=300,
+            extra_body=NO_THINK_EXTRA_BODY,
         )
         latency_ms = int((time.monotonic() - t0) * 1000)
         in_tok, out_tok = _extract_usage(resp)
-        raw_query = _extract_content(resp).strip().strip('"').splitlines()[0] if _extract_content(resp).strip() else ""
+        cleaned_content = re.sub(
+            r"<think>[\s\S]*?</think>", "", _extract_content(resp), flags=re.IGNORECASE
+        ).strip()
+        raw_query = cleaned_content.strip('"').splitlines()[0] if cleaned_content else ""
         query = raw_query or f"{intake.protocol_id.replace('_', ' ')} safe rehabilitation exercises"
         return QueryResult(
             query=query,
@@ -459,6 +465,7 @@ class NebiusTokenFactoryAdapter:
             temperature=0.4,
             top_p=0.95,
             max_tokens=MAX_VL_TOKENS,
+            extra_body=NO_THINK_EXTRA_BODY,
         )
         latency_ms = int((time.monotonic() - t0) * 1000)
         in_tok, out_tok = _extract_usage(resp)
@@ -499,6 +506,7 @@ class NebiusTokenFactoryAdapter:
                 ],
                 temperature=0.1,
                 max_tokens=MAX_VL_TOKENS,
+                extra_body=NO_THINK_EXTRA_BODY,
             )
             repair_latency = int((time.monotonic() - t1) * 1000)
             r_in, r_out = _extract_usage(repair_resp)
@@ -543,7 +551,8 @@ class NebiusTokenFactoryAdapter:
             model=model,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2,
-            max_tokens=900,
+            max_tokens=1400,
+            extra_body=NO_THINK_EXTRA_BODY,
         )
         latency_ms = int((time.monotonic() - t0) * 1000)
         in_tok, out_tok = _extract_usage(resp)

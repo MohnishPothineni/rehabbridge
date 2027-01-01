@@ -17,6 +17,7 @@ from token_factory import (
     DEFAULT_LIGHTNING_MODEL,
     LIGHTNING_MODEL_CANDIDATES,
     NEBIUS_TOKEN_FACTORY_BASE_URL,
+    NO_THINK_EXTRA_BODY,
     resolve_active_model_slug,
     validate_nebius_base_url,
 )
@@ -914,6 +915,7 @@ class NebiusVoiceCommandAdapter:
                 tool_choice="auto",
                 temperature=0.1,
                 max_tokens=450,
+                extra_body=NO_THINK_EXTRA_BODY,
             )
             choices = getattr(resp, "choices", []) or []
             message = getattr(choices[0], "message", None) if choices else None
